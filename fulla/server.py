@@ -179,8 +179,14 @@ def make_handler(
             empty list, which OwnTracks reads as "no commands for you"; a 400
             would have it queue the payload and send it again forever, so a
             payload we cannot read is logged and answered the same."""
-            if not location_authorized(self.headers.get("authorization", ""), location_token):
-                log.warning("location with bad credentials from %s", self.client_address[0])
+            header = self.headers.get("authorization", "")
+            if not location_authorized(header, location_token):
+                # How it failed, never what was sent: no header at all means
+                # Authentication is off in OwnTracks; a length that differs
+                # means a token pasted with something extra or cut short.
+                how, given = location_credential(header)
+                log.warning("location refused from %s: %s%s", self.client_address[0], how,
+                            f", got {len(given)} chars, expected {len(location_token)}" if given is not None else "")
                 self._json(401, {"error": "unauthorized"})
                 return
             try:
@@ -342,22 +348,33 @@ def egdir_line(event: dict) -> str | None:
     return f"{where} is waiting: {message}" if message else f"{where} is waiting for an answer"
 
 
-def location_authorized(header: str, token: str) -> bool:
-    """Whether an Authorization header carries `token`: as a bearer, or as
-    the password of Basic auth with any user name."""
-    if not token:
-        return False
-    scheme, _, value = header.partition(" ")
+def location_credential(header: str) -> tuple[str, str | None]:
+    """What an Authorization header offers as the location token, and how:
+    ("bearer" | "basic", token), or ("no Authorization header" | "unreadable
+    Basic" | "unknown scheme", None). Surrounding whitespace is dropped: a
+    token pasted into a phone's password field often brings a space."""
+    if not header.strip():
+        return "no Authorization header", None
+    scheme, _, value = header.strip().partition(" ")
     if scheme.lower() == "bearer":
-        return hmac.compare_digest(value.strip().encode(), token.encode())
+        return "bearer", value.strip()
     if scheme.lower() == "basic":
         try:
             decoded = base64.b64decode(value.strip(), validate=True).decode()
         except (binascii.Error, UnicodeDecodeError):
-            return False
+            return "unreadable Basic", None
         _, _, password = decoded.partition(":")
-        return hmac.compare_digest(password.encode(), token.encode())
-    return False
+        return "basic", password.strip()
+    return "unknown scheme", None
+
+
+def location_authorized(header: str, token: str) -> bool:
+    """Whether an Authorization header carries `token`: as a bearer, or as
+    the password of Basic auth with any user name."""
+    _, given = location_credential(header)
+    if not token or given is None:
+        return False
+    return hmac.compare_digest(given.encode(), token.encode())
 
 
 def serve(channel: Channel, *, port: int, **kwargs) -> ThreadingHTTPServer:

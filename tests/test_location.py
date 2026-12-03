@@ -9,7 +9,7 @@ import httpx
 import pytest
 
 from fulla.location import Fix, LocationStore, Transition, distance_m, parse_owntracks
-from fulla.server import location_authorized, serve
+from fulla.server import location_authorized, location_credential, serve
 from fulla.telegram import parse_update
 from fulla.tools import clock
 from fulla.tools import location as location_tools
@@ -160,6 +160,14 @@ def test_location_authorized():
     assert not location_authorized(basic(TOKEN), "")
     assert not location_authorized("Basic !!!", TOKEN)
     assert not location_authorized(TOKEN, TOKEN)
+    assert location_authorized(basic(f" {TOKEN}\n"), TOKEN)  # pasted with whitespace
+
+
+def test_location_credential_says_how_it_failed():
+    assert location_credential("") == ("no Authorization header", None)
+    assert location_credential("Digest abc") == ("unknown scheme", None)
+    assert location_credential("Basic !!!") == ("unreadable Basic", None)
+    assert location_credential(basic("abc", user="")) == ("basic", "abc")
 
 
 # ----------------------------------------------------------------- telegram
