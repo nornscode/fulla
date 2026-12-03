@@ -49,6 +49,7 @@ from fulla.feedback import FeedbackStore
 from fulla.gaps import GapStore
 from fulla.groups import GroupStore
 from fulla.hosts import HostStore, NameTaken, Refusals, parse_announcement
+from fulla.location import LocationStore
 from fulla.norns_api import NornsApi
 from fulla.people import PeopleStore
 from fulla.server import serve
@@ -138,6 +139,7 @@ def _setup(config: Config):
         push_prompt()
 
     refusals = Refusals()
+    location = LocationStore(data_dir / "location.json")
 
     def on_host(data: dict) -> list[str]:
         host = parse_announcement(data)  # ValueError -> 400 from the server
@@ -167,18 +169,18 @@ def _setup(config: Config):
         people=people, owner_ids=config.owner_ids, owner_name=config.fulla.owner_name,
         social_cap=config.channel.social_daily_cap, group_context=config.channel.group_context,
         confirm_kinds=[imessage.kind(api), *github_cards.kinds(groups), linear_cards.kind(groups)],
-        groups=groups, push_groups=push_groups,
+        groups=groups, push_groups=push_groups, location=location,
     )
     runctx.speakers_from(channel.speakers_of)  # so a group reminder knows who asked for it
     runctx.origins_from(channel.social_origin_of)  # and which group it serves
     tools.init(client=client, store=store, calendars=calendars, directives=directives,
                feedback=feedback, gaps=gaps, soul=soul, push_prompt=push_prompt, config=config, people=people,
                propose=channel.propose, imessage_allow=hosts.imessage_allow, groups=groups,
-               push_groups=push_sources, api=api, hosts=hosts, say=channel.say)
+               push_groups=push_sources, api=api, hosts=hosts, say=channel.say, location=location)
     agents = lambda: build_agents(config, directives, hosts, soul, groups.sync(people), store=groups)
     # Whose Bubbo sandbox is whose: held on the model's calls, since Bubbo serves the tools.
     coding = CodingGuard(groups, Sandboxes(data_dir / "sandboxes.json"))
-    return transports, channel, directives, hosts, soul, on_host, agents, coding
+    return transports, channel, directives, hosts, soul, on_host, agents, coding, location
 
 
 def _secret(name: str) -> str:
@@ -208,7 +210,7 @@ def _reconcile(channel: Channel):
 
 def serve_main():
     config = load_config()
-    transports, channel, _directives, hosts, _soul, on_host, agents, coding = _setup(config)
+    transports, channel, _directives, hosts, _soul, on_host, agents, coding, location = _setup(config)
     norns_secret = _secret("NORNS_WEBHOOK_SECRET")
     tg_secret = telegram_secret_token(norns_secret)
     telegram, signal, texts = transports.get("telegram"), transports.get("signal"), transports.get("sms")
@@ -229,6 +231,8 @@ def serve_main():
         sms_auth_token=config.sms.auth_token if texts else "",
         sms_url=f"{public}/sms" if texts else "",
         egdir_secret=os.environ.get("EGDIR_NOTIFY_SECRET", ""),
+        location_token=os.environ.get("FULLA_LOCATION_TOKEN", "").strip(),
+        on_location=location.record,
     )
     threading.Thread(target=server.serve_forever, daemon=True).start()
 
@@ -273,7 +277,7 @@ def main():
     from fulla.wake import ServingNorns
 
     config = load_config()
-    transports, channel, _directives, hosts, _soul, on_host, agents, coding = _setup(config)
+    transports, channel, _directives, hosts, _soul, on_host, agents, coding, location = _setup(config)
     norns_secret = _secret("NORNS_WEBHOOK_SECRET")
 
     server = serve(
@@ -284,6 +288,8 @@ def main():
         host_secret=config.norns.api_key,
         on_host=on_host,
         egdir_secret=os.environ.get("EGDIR_NOTIFY_SECRET", ""),
+        location_token=os.environ.get("FULLA_LOCATION_TOKEN", "").strip(),
+        on_location=location.record,
     )
     threading.Thread(target=server.serve_forever, daemon=True).start()
     if "telegram" in transports:

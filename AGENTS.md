@@ -11,7 +11,7 @@ A private personal manager built on Norns. One Python process: a Norns worker se
 ```
 fulla/
   main.py        entrypoints: `fulla-serve` (production, one process) and `fulla` (local dev)
-  server.py      the one HTTP surface: /norns/wake, /norns/events, /telegram, /signal, /sms, /hosts, /egdir/hook, all authenticated
+  server.py      the one HTTP surface: /norns/wake, /norns/events, /telegram, /signal, /sms, /hosts, /egdir/hook, /location, all authenticated
   signature.py   Norns's Stripe-style X-Norns-Signature, and the derived Telegram and Signal secrets
   wake.py        the worker as a serverless worker: incarnation loop, serve until idle, drain
   register.py    declares the worker to Norns from the agent definitions
@@ -29,6 +29,7 @@ fulla/
   review.py      the `fulla-feedback` CLI (runs on the Fly machine, where the file is)
   schedule.py    its timers: the owner's local times and days to the UTC cron Norns runs, and back for listing; the four scheduled turns' fixed messages
   calendar.py    read-only iCal feeds, recurrence expanded, cached ten minutes
+  location.py    LocationStore (location.json): the phone's latest fix, the last few region crossings, places the owner named; OwnTracks payload parsing. The phone pushes to /location, it is not a worker
   zones.py       a time said in another zone ("11am PT"): tools take `tz` and convert, the model never does
   transport.py   what the channel needs from a messenger: Inbound, and the Transport protocol both implement
   telegram.py    Bot API client: send, edit, answer_callback, long-poll; renders Markdown as Telegram HTML. Knows nothing about Norns.

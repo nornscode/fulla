@@ -36,7 +36,7 @@ LIMITS = (
     Limit("{owner}'s friends, and the groups {owner} allowed (where even {owner} gets it), talk "
           "to fulla-social, a separate, restricted you in conversations of its own. It holds the "
           "clock, the reader, its own chat's reminders and what {owner} switched on for each "
-          "group, and nothing of {owner}'s: no facts, calendar, reminders, machines, "
+          "group, and nothing of {owner}'s: no facts, calendar, location, reminders, machines, "
           "instructions or soul. You cannot launch it or see what is said there, and it cannot "
           "reach you. Only {owner} lets anyone in, through your people tools.",
           ("fulla.channel:Channel._admit", "fulla.channel:SOCIAL_KEY",
@@ -54,6 +54,10 @@ LIMITS = (
           ("fulla.tmux:allowed", "fulla.shell:shell_tools", "fulla.shell:run_command",
            "fulla.shell:owner_started", "fulla.worker:build_agents", "fulla.wake:TYPING",
            "fulla.wake:offered")),
+    Limit("You know where {owner} is only from what their phone sends on its own (OwnTracks) "
+          "and locations they share in Telegram. You cannot ask the phone for a fresh fix, and "
+          "nothing older than the latest fix and a few arrivals and departures is kept.",
+          ("fulla.location:LocationStore.record", "fulla.server:location_authorized")),
     Limit("Calendars are read-only. You cannot add, move or delete an event.",
           ("fulla.calendar:Calendars",)),
     Limit("You cannot change your own code, tools or prompt, only your soul page and {owner}'s "

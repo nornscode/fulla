@@ -32,7 +32,7 @@ _LINK = re.compile(r"\[([^\]\n]+)\]\((https?://[^\s)]+)\)")
 
 # Telegram sends only the update types a webhook or getUpdates names, and a
 # webhook keeps the list it was set with until it is set again.
-ALLOWED_UPDATES = ["message", "callback_query", "message_reaction"]
+ALLOWED_UPDATES = ["message", "edited_message", "callback_query", "message_reaction"]
 
 # The emoji a bot may react with. Telegram's list is fixed and refuses anything
 # else; spelled as Telegram spells them, without the U+FE0F variation selector.
@@ -142,6 +142,11 @@ def _attachment_text(m: dict) -> str | None:
             break
     else:
         return None
+    if key == "location":
+        loc = m["location"]
+        live = " (live, updating as they move)" if loc.get("live_period") else ""
+        return (f"[The owner shared a location{live}: {loc.get('latitude')}, {loc.get('longitude')}. "
+                "It is recorded; `where_is_owner` reads it.]")
     if key == "document" and m["document"].get("file_name"):
         what += f" ({m['document']['file_name']})"
     elif key == "sticker" and m["sticker"].get("emoji"):
@@ -151,8 +156,37 @@ def _attachment_text(m: dict) -> str | None:
     return f"{note}\n{caption}" if caption else note
 
 
+def _location(m: dict) -> tuple[float, float, float | None] | None:
+    loc = m.get("location")
+    if not isinstance(loc, dict):
+        return None
+    lat, lon, acc = loc.get("latitude"), loc.get("longitude"), loc.get("horizontal_accuracy")
+    if not isinstance(lat, (int, float)) or not isinstance(lon, (int, float)):
+        return None
+    return float(lat), float(lon), float(acc) if isinstance(acc, (int, float)) else None
+
+
 def parse_update(update: dict) -> Inbound | None:
     """Turn one Bot API update into an Inbound, or None if it's not something we handle."""
+    if "edited_message" in update:
+        # A live location moving: Telegram edits the message that shared it.
+        # Recorded by the channel for the owner, never a turn. Any other edit
+        # is ignored, as before.
+        m = update["edited_message"]
+        where = _location(m)
+        if where is None:
+            return None
+        chat = m.get("chat", {})
+        return Inbound(
+            kind="location",
+            transport="telegram",
+            user_id=m.get("from", {}).get("id", 0),
+            chat_id=chat.get("id", 0),
+            group=chat.get("type") in ("group", "supergroup"),
+            message_id=m.get("message_id"),
+            date=m.get("edit_date") or m.get("date"),
+            location=where,
+        )
     if "message" in update:
         m = update["message"]
         text = m.get("text") or _attachment_text(m)
@@ -175,6 +209,8 @@ def parse_update(update: dict) -> Inbound | None:
             text=text,
             message_id=m.get("message_id"),
             reply_to_message_id=reply_to.get("message_id"),
+            date=m.get("date"),
+            location=_location(m),
         )
     if "callback_query" in update:
         q = update["callback_query"]

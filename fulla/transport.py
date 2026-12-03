@@ -35,7 +35,7 @@ Mentions = list[tuple[str, str]]
 
 @dataclass
 class Inbound:
-    kind: str  # "text" | "callback" | "reaction" (text is the emoji)
+    kind: str  # "text" | "callback" | "reaction" (text is the emoji) | "location" (a live location moving; no text)
     user_id: int | str
     chat_id: int | str
     text: str = ""
@@ -49,6 +49,7 @@ class Inbound:
     callback_id: str | None = None
     data: str | None = None
     date: int | None = None
+    location: tuple[float, float, float | None] | None = None  # (lat, lon, accuracy in metres) a message carried
 
 
 class Transport(Protocol):
