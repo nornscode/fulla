@@ -4,13 +4,19 @@ Fulla can know where you are. Your phone sends its location to Fulla with the fr
 
 ## Set it up
 
-1. Make a token and give it to Fulla:
+1. Make a token, keep a copy of it, and give it to Fulla. Fly can't show a secret again once it's set, so save the printed token before you close the terminal:
 
    ```bash
-   fly secrets set -a fulla FULLA_LOCATION_TOKEN=$(openssl rand -hex 24)
+   TOKEN=$(openssl rand -hex 24); echo "$TOKEN"
+   fly secrets set -a fulla FULLA_LOCATION_TOKEN="$TOKEN"
    ```
 
-   Without this secret, the `/location` route does not exist.
+   Without this secret, the `/location` route does not exist. To check the token before touching the phone, send a status message, which Fulla accepts and ignores. A 200 means the token is right, and a 401 means it isn't:
+
+   ```bash
+   curl -s -o /dev/null -w '%{http_code}\n' -u "phone:$TOKEN" -H 'Content-Type: application/json' \
+     -d '{"_type":"status"}' https://<your fulla app>.fly.dev/location
+   ```
 
 2. Install OwnTracks on your phone (iOS or Android) and open its settings:
    - **Mode:** HTTP
@@ -19,7 +25,7 @@ Fulla can know where you are. Your phone sends its location to Fulla with the fr
 3. Choose **Significant** monitoring. It reports when you've moved about 500 m, which is light on battery. **Move** mode reports more often and uses more battery.
 4. Optionally, add regions such as Home and Work in OwnTracks. Fulla then hears when you arrive and leave, and knows which region you're in.
 
-To check that it works, ask Fulla "where am I?".
+To check that it works, ask Fulla "where am I?". If OwnTracks shows Status Code 401, Fulla's log says why: "no Authorization header" means Authentication is off in OwnTracks, and a character count that differs from the expected one means the password has something extra or is missing a part.
 
 You can also share a location with Fulla in Telegram, including live location. That works without OwnTracks.
 
