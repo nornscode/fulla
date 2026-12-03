@@ -66,6 +66,7 @@ from typing import Any
 from fulla import confirm
 from fulla.confirm import ClaimRefused, Confirmation, ConfirmKind, digest
 from fulla.groups import GROUP_AGENT_PREFIX, GroupStore, group_agent_name
+from fulla.location import Fix, LocationStore
 from fulla.norns_api import Busy, NornsApi
 from fulla.people import PeopleStore
 from fulla.transport import Inbound, Transport
@@ -350,6 +351,7 @@ class Channel:
         group_context: int = 8,
         groups: GroupStore | None = None,
         push_groups: Callable[[], None] | None = None,
+        location: LocationStore | None = None,
     ):
         """`transports` by name; `owners` is the owner's chat id on each;
         `primary` is the transport whose owner address gets what has no
@@ -365,7 +367,8 @@ class Channel:
         answers a day per conversation. `confirm_kinds` are the kinds of
         confirm card `propose` may post. A message addressing Fulla in a group
         carries the `group_context` messages before it, so Fulla knows what
-        "us" and "that" mean; 0 turns that off."""
+        "us" and "that" mean; 0 turns that off. `location` records a location
+        the owner shares one to one (location.py)."""
         if primary not in transports or primary not in owners:
             raise ValueError(f"primary transport {primary!r} is not configured")
         self.transports = transports
@@ -375,6 +378,7 @@ class Channel:
         self.owner_ids = owner_ids or {name: {str(chat)} for name, chat in owners.items()}
         self.owner_name = owner_name
         self.people = people
+        self.location = location
         self.social_agent = social_agent
         self.social_cap = social_cap
         self.group_reminder_agent = group_reminder_agent
@@ -484,6 +488,10 @@ class Channel:
         again. A message is remembered as handled only once it is safe, and a
         redelivery of one is used as the retry timer for anything kept."""
         address = self.address_of(inbound)
+        if inbound.location is not None:
+            self._record_location(inbound, address)
+        if inbound.kind == "location":
+            return  # a live location moving: recorded or not, never a turn
         admitted = self._admit(inbound, address)
         if admitted is None:
             return
@@ -514,6 +522,20 @@ class Channel:
                 self.state.save()
         if not taken:
             raise NotTaken("kept; Norns unreachable")
+
+    def _record_location(self, inbound: Inbound, address: str) -> None:
+        """A location the owner shared with Fulla one to one goes into the
+        store `where_is_owner` reads. Anyone else's, and the owner's in a
+        group, is not Fulla's to keep."""
+        if self.location is None or inbound.group or not self._is_owner(inbound, address):
+            return
+        lat, lon, acc = inbound.location  # pyright: ignore[reportGeneralTypeIssues]
+        at = datetime.fromtimestamp(inbound.date, UTC) if inbound.date else datetime.now(UTC)
+        try:
+            self.location.record(Fix(lat=lat, lon=lon, accuracy_m=acc, source="telegram",
+                                     at=at.isoformat(timespec="seconds")))
+        except Exception:
+            logger.exception("recording a shared location failed")
 
     # ------------------------------------------------------------- who may talk
 

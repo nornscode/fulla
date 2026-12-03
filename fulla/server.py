@@ -17,6 +17,10 @@
   POST /egdir/hook     a Claude Code hook event from a box running egdir
                        (its egdir-notify), bearer EGDIR_NOTIFY_SECRET; a
                        question becomes one line to the owner, no run
+  POST /location       a fix or region crossing from the owner's phone
+                       (OwnTracks in HTTP mode, see location.py), Basic auth
+                       with FULLA_LOCATION_TOKEN as the password, or bearer;
+                       answered with an empty JSON list, as OwnTracks expects
   GET  /               health, and whether a worker incarnation is up
 
 On Fly the machine starts for the first request and stops a few minutes
@@ -26,6 +30,8 @@ serving, so the machine lives exactly that long.
 
 from __future__ import annotations
 
+import base64
+import binascii
 import hmac
 import json
 import logging
@@ -37,6 +43,7 @@ from fulla import sms
 from fulla.channel import Channel, NotTaken
 from fulla.confirm import ClaimRefused
 from fulla.hosts import NameTaken
+from fulla.location import Fix, Transition, parse_owntracks
 from fulla.signal import parse_envelope
 from fulla.signature import verify
 from fulla.telegram import parse_update
@@ -61,6 +68,8 @@ def make_handler(
     sms_auth_token: str = "",
     sms_url: str = "",
     egdir_secret: str = "",
+    location_token: str = "",
+    on_location: Callable[[Fix | Transition], bool] | None = None,
 ):
     """Who may talk (the owner, listed friends, allowed groups) is the
     channel's decision; the routes authenticate the messenger and pass
@@ -89,6 +98,8 @@ def make_handler(
                 self._claim(body)
             elif self.path == "/egdir/hook" and egdir_secret:
                 self._egdir(body)
+            elif self.path == "/location" and location_token and on_location is not None:
+                self._location(body)
             else:
                 self._json(404, {"error": "not found"})
 
@@ -159,6 +170,38 @@ def make_handler(
             except Exception:
                 log.exception("telling the owner about an egdir event failed")
             self._json(200, {"ok": True})
+
+        def _location(self, body: bytes):
+            """The owner's phone. The token is the only credential, so it is
+            compared in constant time whether it came as Basic auth's password
+            (OwnTracks has fields for a user and a password, and the user is
+            ignored) or as a bearer (a Shortcut or curl). The answer is an
+            empty list, which OwnTracks reads as "no commands for you"; a 400
+            would have it queue the payload and send it again forever, so a
+            payload we cannot read is logged and answered the same."""
+            if not location_authorized(self.headers.get("authorization", ""), location_token):
+                log.warning("location with bad credentials from %s", self.client_address[0])
+                self._json(401, {"error": "unauthorized"})
+                return
+            try:
+                payload = json.loads(body or b"{}")
+                item = parse_owntracks(payload if isinstance(payload, dict) else {})
+            except ValueError as e:
+                log.warning("location payload not understood: %s", e)
+                self._json(200, [])
+                return
+            if item is None:
+                self._json(200, [])
+                return
+            try:
+                kept = on_location(item)  # pyright: ignore[reportOptionalCall]
+            except Exception:
+                log.exception("recording a location failed")
+                self._json(500, {"error": "handler failed"})
+                return
+            # Not the coordinates: logs leave the machine.
+            log.info("location: %s %s", type(item).__name__.lower(), "kept" if kept else "older or seen; dropped")
+            self._json(200, [])
 
         def _telegram(self, body: bytes):
             given = self.headers.get("x-telegram-bot-api-secret-token", "")
@@ -268,7 +311,7 @@ def make_handler(
             incarnations.wait_for_end_of_current()  # pyright: ignore[reportOptionalMemberAccess]
             self._json(200, {"ok": True})
 
-        def _json(self, status: int, payload: dict):
+        def _json(self, status: int, payload: dict | list):
             data = json.dumps(payload).encode()
             self.send_response(status)
             self.send_header("Content-Type", "application/json")
@@ -297,6 +340,24 @@ def egdir_line(event: dict) -> str | None:
     first = str(event.get("message") or event.get("title") or "").strip().splitlines()[0:1]
     message = first[0] if first else ""
     return f"{where} is waiting: {message}" if message else f"{where} is waiting for an answer"
+
+
+def location_authorized(header: str, token: str) -> bool:
+    """Whether an Authorization header carries `token`: as a bearer, or as
+    the password of Basic auth with any user name."""
+    if not token:
+        return False
+    scheme, _, value = header.partition(" ")
+    if scheme.lower() == "bearer":
+        return hmac.compare_digest(value.strip().encode(), token.encode())
+    if scheme.lower() == "basic":
+        try:
+            decoded = base64.b64decode(value.strip(), validate=True).decode()
+        except (binascii.Error, UnicodeDecodeError):
+            return False
+        _, _, password = decoded.partition(":")
+        return hmac.compare_digest(password.encode(), token.encode())
+    return False
 
 
 def serve(channel: Channel, *, port: int, **kwargs) -> ThreadingHTTPServer:

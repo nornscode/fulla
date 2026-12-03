@@ -425,6 +425,7 @@ LOOKING = frozenset({
     "list_feedback", "github_prs", "github_pr", "github_issues", "github_issue", "github_commits",
     "github_file", "github_search", "linear_issues", "linear_issue", "mac_things_list",
     "mac_reminders_list", "mac_imessage_recent", "mac_imessage_unanswered", "mac_home_list",
+    "where_is_owner",
 })
 MACHINE_LOOKING = ("_tmux_list", "_tmux_read", "_read_file", "_grep", "_glob")
 

@@ -13,6 +13,7 @@ from fulla.tools import group_memory as group_memory_mod
 from fulla.tools import group_reminders as group_reminders_mod
 from fulla.tools import groups as groups_mod
 from fulla.tools import imessage as imessage_mod
+from fulla.tools import location as location_mod
 from fulla.tools import machines as machines_mod
 from fulla.tools import messages as messages_mod
 from fulla.tools import people as people_mod
@@ -55,6 +56,7 @@ from fulla.tools.groups import (
     set_group_tools,
 )
 from fulla.tools.imessage import draft_imessage
+from fulla.tools.location import drop_place, forget_location, save_place, where_is_owner
 from fulla.tools.mac_queue import drop_mac_task, list_mac_queue, queue_for_mac
 from fulla.tools.machines import describe_machine, forget_machine, list_machines
 from fulla.tools.messages import send_message
@@ -88,6 +90,9 @@ manager_tools += [norns_run]
 manager_tools += [allow_person, drop_person, list_people, allow_group, drop_group]
 # The owner's machines: what each is for, and forgetting one. Owner-only the same way.
 manager_tools += [list_machines, describe_machine, forget_machine]
+# Where the owner is, from their phone. Owner-only the same way: their location
+# is never a friend's or a group's to read.
+manager_tools += [where_is_owner, save_place, drop_place, forget_location]
 # What each allowed group has: tools, sources, credentials. Owner-only the same way.
 manager_tools += [list_groups, set_group_tools, connect_group_source, disconnect_group_source, set_group_credential]
 # The same GitHub and Linear tools the groups get, over the owner's own
@@ -144,9 +149,10 @@ def group_tools(enabled: list[str]) -> list:
 
 def init(*, client, store, calendars, directives, feedback, gaps, soul, push_prompt, config,
          people=None, propose=None, imessage_allow=dict, groups=None, push_groups=None, api=None,
-         hosts=None, say=None):
+         hosts=None, say=None, location=None):
     clock.init(timezone=config.fulla.timezone)
     messages_mod.init(say=say)
+    location_mod.init(store=location)
     if hosts is not None:
         machines_mod.init(store=hosts, push_prompt=push_prompt)
     calendar_mod.init(calendars=calendars)
