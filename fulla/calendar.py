@@ -16,6 +16,8 @@ import httpx
 import icalendar
 import recurring_ical_events
 
+from fulla import here
+
 logger = logging.getLogger("fulla.calendar")
 
 CACHE_SECONDS = 600
@@ -79,9 +81,14 @@ class Calendars:
         self.path = path
         if path and path.exists():
             self._stored = json.loads(path.read_text() or "{}")
-        self.tz = ZoneInfo(timezone)
+        self._home = timezone
         self._http = httpx.Client(timeout=30, follow_redirects=True)
         self._cache: dict[str, tuple[float, bytes]] = {}
+
+    @property
+    def tz(self) -> ZoneInfo:
+        """Where the owner is now (`here.zone`), so a day's events read in local time."""
+        return ZoneInfo(here.zone(self._home))
 
     @property
     def feeds(self) -> dict[str, str]:

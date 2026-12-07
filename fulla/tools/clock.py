@@ -5,7 +5,7 @@ from __future__ import annotations
 from datetime import datetime
 from zoneinfo import ZoneInfo
 
-from fulla import zones
+from fulla import here, zones
 from fulla.tooldef import tool
 
 _tz = "UTC"
@@ -17,7 +17,7 @@ def init(*, timezone: str):
 
 
 def local_now() -> datetime:
-    return datetime.now(ZoneInfo(_tz))
+    return datetime.now(ZoneInfo(here.zone(_tz)))
 
 
 @tool
@@ -26,7 +26,7 @@ def now(tz: str = "") -> str:
     owner talks about another zone ("PT", "Eastern", "London time"), pass it as `tz`, an
     IANA name like America/Vancouver, to see the time there too."""
     dt = local_now()
-    out = f"{dt.isoformat(timespec='seconds')} ({dt.strftime('%A')}, {_tz})"
+    out = f"{dt.isoformat(timespec='seconds')} ({dt.strftime('%A')}, {here.zone(_tz)})"
     if not tz:
         return out
     try:

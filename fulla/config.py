@@ -68,6 +68,7 @@ class FullaConfig:
     light_model: str = ""  # reminders, follow-ups and the sandbox watcher; empty means `model`
     url: str = ""  # the Fly app's public URL, for machine workers to announce themselves to
     brave_api_key: str = ""  # web search; empty turns it off
+    follow_zone: bool = True  # the owner's zone, and their timers, follow their phone (follow.py)
     secret: str = ""  # encrypts groups' credentials at rest (FULLA_SECRET); empty means none can be stored
     github_app_id: str = ""  # a GitHub App's id (FULLA_GITHUB_APP_ID); with the key, it replaces stored GitHub tokens
     github_app_key: str = ""  # its private key, PEM (FULLA_GITHUB_APP_KEY)
@@ -231,6 +232,7 @@ def load_config(path: str | Path = "config.yaml") -> Config:
             calendars=parse_feeds(fu.get("calendars") or ""),
             url=(fu.get("url") or "").strip(),
             brave_api_key=(fu.get("brave_api_key") or "").strip(),
+            follow_zone=str(fu.get("follow_zone", "1")).strip().lower() not in ("0", "false", "no", "off"),
             secret=(fu.get("secret") or "").strip(),
             github_app_id=str(fu.get("github_app_id") or "").strip(),
             github_app_key=str(fu.get("github_app_key") or "").strip(),

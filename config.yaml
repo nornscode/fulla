@@ -44,6 +44,9 @@ norns:
 fulla:
   owner_name: ${FULLA_OWNER_NAME:-the owner}
   timezone: ${FULLA_TIMEZONE:-America/Toronto}
+  # Home. While the owner travels, their phone's location (OwnTracks) sets the
+  # zone and moves their timers with them; 0 keeps everything on home time.
+  follow_zone: ${FULLA_FOLLOW_ZONE:-1}
   # facts.json and the channel's bookkeeping live here. Mount a volume in prod.
   data_dir: ${FULLA_DATA_DIR:-./data}
   # The manager's model: the owner's own turns. Agents with a narrower job run
