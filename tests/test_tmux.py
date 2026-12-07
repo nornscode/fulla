@@ -6,6 +6,7 @@ import pytest
 
 from fulla import shell, tmux
 from fulla.config import HostConfig, MacConfig, load_config
+from fulla.db import Database
 from fulla.directives import DirectiveStore
 from fulla.host import carrier
 from fulla.hosts import HostStore, parse_announcement
@@ -205,7 +206,7 @@ def test_manager_allowlists_every_known_machines_tmux_tools(monkeypatch, tmp_pat
     hosts = HostStore(tmp_path / "hosts.json")
     for name in ("box", "pi"):
         hosts.register(parse_announcement({"name": name, "platform": "linux", "sessions": ["work"]}))
-    manager = build_agents(config, DirectiveStore(tmp_path / "d.json"), hosts)[0]
+    manager = build_agents(config, DirectiveStore(Database.at(tmp_path)), hosts)[0]
     for name in ("mac_tmux_send", "box_tmux_send", "pi_tmux_list", "box_tmux_read"):
         assert name in manager.allowed_tools
     assert set(host_tool_names(hosts)) == {t.name for t in mac.mac_tools if t.name != "mac_imessage_deliver"} | set(
@@ -213,7 +214,7 @@ def test_manager_allowlists_every_known_machines_tmux_tools(monkeypatch, tmp_pat
     assert "`box_` is box, a linux machine" in manager.system_prompt and "`pi_`" in manager.system_prompt
     assert "# Machines" in manager.system_prompt
     # No registry: the Mac alone.
-    bare = build_agents(config, DirectiveStore(tmp_path / "d.json"))[0]
+    bare = build_agents(config, DirectiveStore(Database.at(tmp_path)))[0]
     assert "mac_tmux_read" in bare.allowed_tools and "box_tmux_read" not in bare.allowed_tools
     assert "not announced yet" in bare.system_prompt
 

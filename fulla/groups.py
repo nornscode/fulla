@@ -10,10 +10,10 @@ address can change (Signal group ids and Telegram chat ids both have):
   their own), the `tools` the owner enabled for this group from the fixed
   catalogue below, the `sources` in Mimir's shape (`type`, `identifier`,
   `label`), the project name if the group is one, and a daily cap of its own.
-- `facts.json`: what the group remembers, written only through the
-  injection screen (`fulla.injection.scan`).
-- `reminders.json`: the group's reminders, indexed by the run that carries
-  each one (`tools/group_reminders.py`).
+- what the group remembers, written only through the injection screen
+  (`fulla.injection.scan`): the `group_facts` table of `fulla.db`, by id.
+- the group's reminders, indexed by the run that carries each one, are the
+  `runs` table's, scoped to the group's id (`tools/group_reminders.py`).
 - `credentials.json`: the group's tokens, encrypted with `FULLA_SECRET`. A
   credential is set from the owner's own chat, never typed in a group, and
   never read back by any tool: `render` says which are set and nothing else.
@@ -44,6 +44,7 @@ from pathlib import Path
 from cryptography.fernet import Fernet, InvalidToken
 
 from fulla import injection
+from fulla.db import Database
 from fulla.people import PeopleStore
 from norns_app.github import GitHubError
 from norns_app.github_app import GitHubApp
@@ -128,7 +129,9 @@ class GroupStore:
     from the worker's thread and the channel reads from the server's."""
 
     def __init__(self, root: Path, secret: str = "", github_app: GitHubApp | None = None):
+        """`root` is `<data dir>/groups`; the group facts are the data dir's `fulla.db`'s."""
         self.root = root
+        self._db = Database.at(root.parent)
         self.github_app = github_app
         self._fernet = Fernet(_key(secret)) if secret else None
 
@@ -320,20 +323,17 @@ class GroupStore:
         reason = injection.scan(text)
         if reason is not None:
             return reason
-        path = self._dir(group_id) / "facts.json"
-        facts = self.facts(group_id)
-        facts.append({"text": text, "at": _now()})
-        tmp = path.with_suffix(".tmp")
-        tmp.write_text(json.dumps(facts[-FACTS_MAX:], indent=2))
-        tmp.replace(path)
+        with self._db.write() as c:
+            c.execute("INSERT INTO group_facts (group_id, text, at) VALUES (?, ?, ?)", (group_id, text, _now()))
+            c.execute("DELETE FROM group_facts WHERE group_id = ? AND id NOT IN "
+                      "(SELECT id FROM group_facts WHERE group_id = ? ORDER BY id DESC LIMIT ?)",
+                      (group_id, group_id, FACTS_MAX))
         return None
 
     def facts(self, group_id: str) -> list[dict]:
-        path = self._dir(group_id) / "facts.json"
-        return json.loads(path.read_text() or "[]") if path.exists() else []
-
-    def reminders_path(self, group_id: str) -> Path:
-        return self._dir(group_id) / "reminders.json"
+        with self._db.read() as c:
+            return [{"text": r["text"], "at": r["at"]} for r in
+                    c.execute("SELECT text, at FROM group_facts WHERE group_id = ? ORDER BY id", (group_id,))]
 
     # --- for the owner
 

@@ -6,6 +6,7 @@ import pytest
 
 from fulla import groupctx, runctx
 from fulla.config import load_config
+from fulla.db import Database
 from fulla.directives import DirectiveStore
 from fulla.groups import GroupStore, group_agent_name
 from fulla.people import PeopleStore
@@ -40,7 +41,7 @@ def two_groups(tmp_path):
 
 def test_each_allowed_group_gets_an_agent_whose_allowlist_is_exactly_its_tools(config, tmp_path):
     store, people, a, b = two_groups(tmp_path)
-    agents = build_agents(config, DirectiveStore(tmp_path / "d.json"), groups=store.sync(people))
+    agents = build_agents(config, DirectiveStore(Database.at(tmp_path)), groups=store.sync(people))
     by_name = {ag.name: ag for ag in agents}
     ga, gb, social = by_name[group_agent_name(a)], by_name[group_agent_name(b)], by_name[SOCIAL_AGENT]
     # The outer lock: the allowlist is the group's tools and nothing else ("web" is the reader).

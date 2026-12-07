@@ -1,6 +1,5 @@
 """A time said in another zone is scheduled in that zone, and the reply shows both."""
 
-import json
 from dataclasses import dataclass, field
 from datetime import datetime
 from zoneinfo import ZoneInfo
@@ -8,6 +7,7 @@ from zoneinfo import ZoneInfo
 import pytest
 
 from fulla import zones
+from fulla.db import Database, RunIndex
 from fulla.norns_api import MessageResult
 from fulla.tools import clock
 from fulla.tools import reminders as rem
@@ -35,7 +35,7 @@ def test_eleven_pacific_is_scheduled_at_eleven_pacific(client, tmp_path):
     out = rem.schedule_reminder.handler("call Sam", "2026-10-16T11:00", "America/Vancouver")
     assert out == "Scheduled (run 220): call Sam at Fri Oct 16, 14:00 EDT (11:00 PDT)"
     assert client.sent[0][1] == "What: call Sam\nDue: 2026-10-16T14:00-04:00"
-    assert json.loads((tmp_path / "reminders.json").read_text())["220"]["due_at"] == "2026-10-16T14:00-04:00"
+    assert RunIndex(Database.at(tmp_path), "reminder").get(220)["due_at"] == "2026-10-16T14:00-04:00"
 
 
 def test_naive_time_without_tz_is_home_time(client):

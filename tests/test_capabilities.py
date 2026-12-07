@@ -7,6 +7,7 @@ import pytest
 
 from fulla import limits, shell, tmux
 from fulla.config import load_config
+from fulla.db import Database
 from fulla.directives import DirectiveStore
 from fulla.hosts import Host, HostStore
 from fulla.mac.tools import mac_tools
@@ -108,7 +109,7 @@ def test_social_never_notes_a_gap(config, tmp_path):
     """Gaps come only from the owner's own words to the manager: the social
     agent, where friends' words arrive, holds no gap or feedback tool and
     cannot reach the manager."""
-    agents = {a.name: a for a in build_agents(config, DirectiveStore(tmp_path / "d.json"),
+    agents = {a.name: a for a in build_agents(config, DirectiveStore(Database.at(tmp_path)),
                                               HostStore(tmp_path / "hosts.json"))}
     social = agents[SOCIAL_AGENT]
     held = set(social.allowed_tools) | {t.name for t in social.tools}
@@ -121,7 +122,7 @@ def test_social_never_notes_a_gap(config, tmp_path):
 def test_prompt_carries_the_map_and_the_rule(config, tmp_path):
     hosts = HostStore(tmp_path / "hosts.json")
     hosts.register(_host("box"))
-    prompt = manager_prompt(config, DirectiveStore(tmp_path / "d.json"), hosts)
+    prompt = manager_prompt(config, DirectiveStore(Database.at(tmp_path)), hosts)
     owner = config.fulla.owner_name
     assert capability_map(owner, hosts) in prompt
     assert "Your tool list and that map are everything you can do." in prompt
@@ -135,7 +136,7 @@ def test_prompt_carries_the_map_and_the_rule(config, tmp_path):
     review = scheduled_playbook("[scheduled] nightly review", owner)
     assert "`propose_gap_fix`" in review and "`propose_gap_fix`" not in prompt
     assert "only propose: never start a fix" in review
-    manager = build_agents(config, DirectiveStore(tmp_path / "d.json"), hosts)[0]
+    manager = build_agents(config, DirectiveStore(Database.at(tmp_path)), hosts)[0]
     assert manager.system_prompt == prompt
     assert {"note_gap", "list_gaps", "propose_gap_fix", "resolve_gap", "note_gap_shipped",
             "resolve_feedback", "note_feedback_shipped"} <= set(manager.allowed_tools)
@@ -145,7 +146,7 @@ def test_prompt_carries_the_map_and_the_rule(config, tmp_path):
 def test_manager_holds_the_coding_tools_but_this_worker_never_serves_them(tmp_path, config):
     from fulla.worker import CODING_TOOLS
     hosts = HostStore(tmp_path / "hosts.json")
-    manager = build_agents(config, DirectiveStore(tmp_path / "d.json"), hosts)[0]
+    manager = build_agents(config, DirectiveStore(Database.at(tmp_path)), hosts)[0]
     assert set(CODING_TOOLS) <= set(manager.allowed_tools)
     assert not set(CODING_TOOLS) & {t.name for t in manager_tools}
     assert "Coding sandboxes, from the Bubbo worker" in capability_map("Robin", hosts)

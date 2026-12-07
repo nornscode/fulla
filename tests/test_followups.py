@@ -6,6 +6,7 @@ import httpx
 import pytest
 
 from fulla.config import load_config
+from fulla.db import Database
 from fulla.directives import DirectiveStore
 from fulla.norns_api import MessageResult, Run
 from fulla.tools import followups as fu
@@ -111,7 +112,7 @@ def test_followup_agent_is_a_task_that_only_delivers(monkeypatch, tmp_path):
     monkeypatch.setenv("FULLA_TELEGRAM_BOT_TOKEN", "t")
     monkeypatch.setenv("FULLA_TELEGRAM_USER_ID", "7")
     monkeypatch.setenv("NORNS_API_KEY", "k")
-    agents = {a.name: a for a in build_agents(load_config(), DirectiveStore(tmp_path / "d.json"))}
+    agents = {a.name: a for a in build_agents(load_config(), DirectiveStore(Database.at(tmp_path)))}
     followup, manager = agents["fulla-followup"], agents["fulla"]
     assert set(followup.allowed_tools) == {"now", "deliver_followup"}
     assert {"schedule_followup", "list_followups", "drop_followup"} <= set(manager.allowed_tools)
@@ -168,7 +169,7 @@ def _agents(monkeypatch, tmp_path, **env):
     monkeypatch.setenv("NORNS_API_KEY", "k")
     for k, v in env.items():
         monkeypatch.setenv(k, v)
-    return {a.name: a for a in build_agents(load_config(), DirectiveStore(tmp_path / "d.json"))}
+    return {a.name: a for a in build_agents(load_config(), DirectiveStore(Database.at(tmp_path)))}
 
 
 def test_the_watcher_is_small_reads_only_and_the_manager_is_told_to_use_it(monkeypatch, tmp_path):
@@ -194,5 +195,5 @@ def test_models_fall_back_to_the_managers_when_unset(monkeypatch, tmp_path):
         monkeypatch.setenv(k, v)
     config = load_config()
     config = replace(config, fulla=replace(config.fulla, model="claude-sonnet-5-5", mid_model="", light_model=""))
-    agents = build_agents(config, DirectiveStore(tmp_path / "d.json"))
+    agents = build_agents(config, DirectiveStore(Database.at(tmp_path)))
     assert {a.model for a in agents} == {"claude-sonnet-5-5"}

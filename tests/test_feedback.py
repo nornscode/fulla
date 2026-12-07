@@ -1,5 +1,6 @@
 import pytest
 
+from fulla.db import Database
 from fulla.feedback import FeedbackStore
 from fulla.review import main as review_main
 from fulla.tools import feedback as tool_mod
@@ -12,13 +13,13 @@ from fulla.tools.feedback import (
 
 
 def test_store_add_resolve_render(tmp_path):
-    store = FeedbackStore(tmp_path / "f.json")
+    store = FeedbackStore(Database.at(tmp_path))
     a = store.add("The brief was too long.", "morning brief")
     b = store.add("You should have asked before suggesting the gym.", "2pm check-in")
     assert [f.id for f in store.open()] == [a.id, b.id]
     assert store.resolve(a.id, "prompt", "brief now capped at five lines").outcome == "prompt"
     assert [f.id for f in store.open()] == [b.id]
-    again = FeedbackStore(tmp_path / "f.json")
+    again = FeedbackStore(Database.at(tmp_path))
     out = FeedbackStore.render(again.all())
     assert "#1 (" in out and "[prompt] The brief was too long." in out
     assert "    while: morning brief" in out and "    note: brief now capped" in out
@@ -28,7 +29,7 @@ def test_store_add_resolve_render(tmp_path):
 
 
 def test_tools(tmp_path):
-    store = FeedbackStore(tmp_path / "f.json")
+    store = FeedbackStore(Database.at(tmp_path))
     tool_mod.init(store=store)
     assert note_feedback.handler("Too long.", "brief") == "Noted as feedback #1."
     assert "#1" in list_feedback.handler()
@@ -39,7 +40,7 @@ def test_tools(tmp_path):
 
 def test_cli(tmp_path, monkeypatch, capsys):
     monkeypatch.setenv("FULLA_DATA_DIR", str(tmp_path))
-    FeedbackStore(tmp_path / "feedback.json").add("Be shorter.", "a reply")
+    FeedbackStore(Database.at(tmp_path)).add("Be shorter.", "a reply")
     assert review_main(["list"]) == 0
     assert "#1" in capsys.readouterr().out
     assert review_main(["resolve", "1", "--as", "directive", "--note", "set as #3"]) == 0
@@ -49,7 +50,7 @@ def test_cli(tmp_path, monkeypatch, capsys):
 
 
 def test_resolve_and_shipped_tools(tmp_path):
-    store = FeedbackStore(tmp_path / "f.json")
+    store = FeedbackStore(Database.at(tmp_path))
     tool_mod.init(store=store)
     note_feedback.handler("Emoji reactions would be nice.", "chat")
     note_feedback.handler("Too long.", "brief")

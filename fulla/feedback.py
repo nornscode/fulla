@@ -12,10 +12,10 @@ the owner's sources, notes which items a recent commit appears to address
 
 from __future__ import annotations
 
-import json
-from dataclasses import asdict, dataclass
+from dataclasses import dataclass
 from datetime import UTC, datetime
-from pathlib import Path
+
+from fulla.db import Database, Table
 
 OUTCOMES = ("prompt", "tool", "directive", "wontfix", "done")
 
@@ -34,56 +34,42 @@ class Feedback:
 
 
 class FeedbackStore:
-    def __init__(self, path: Path):
-        self.path = path
-        self._items: list[Feedback] = []
-        if path.exists():
-            self._items = [Feedback(**f) for f in json.loads(path.read_text() or "[]")]
-
-    def _save(self):
-        self.path.parent.mkdir(parents=True, exist_ok=True)
-        tmp = self.path.with_suffix(".tmp")
-        tmp.write_text(json.dumps([asdict(f) for f in self._items], indent=2))
-        tmp.replace(self.path)
+    def __init__(self, db: Database):
+        self._table = Table(db, "feedback", Feedback)
 
     def add(self, text: str, context: str) -> Feedback:
-        next_id = max((f.id for f in self._items), default=0) + 1
-        f = Feedback(id=next_id, text=text.strip(), context=context.strip(),
-                     created_at=datetime.now(UTC).isoformat())
-        self._items.append(f)
-        self._save()
-        return f
+        return self._table.insert(text=text.strip(), context=context.strip(),
+                                  created_at=datetime.now(UTC).isoformat())
 
     def get(self, feedback_id: int) -> Feedback | None:
-        return next((f for f in self._items if f.id == feedback_id), None)
+        return self._table.get(feedback_id)
 
     def mark_shipped(self, feedback_id: int, commit: str, summary: str) -> Feedback | None:
         """Note that `commit` appears to answer an open item; closes nothing."""
-        f = self.get(feedback_id)
-        if f is None or f.resolved_at is not None:
-            return None
-        f.shipped = f"{commit.strip()[:12]} {summary.strip()}".strip()
-        f.shipped_at = datetime.now(UTC).isoformat()
-        self._save()
-        return f
+        def note(f: Feedback) -> bool:
+            if f.resolved_at is not None:
+                return False
+            f.shipped = f"{commit.strip()[:12]} {summary.strip()}".strip()
+            f.shipped_at = datetime.now(UTC).isoformat()
+            return True
+        return self._table.change(feedback_id, note)
 
     def resolve(self, feedback_id: int, outcome: str, note: str = "") -> Feedback | None:
         if outcome not in OUTCOMES:
             raise ValueError(f"outcome must be one of {', '.join(OUTCOMES)}")
-        for f in self._items:
-            if f.id == feedback_id:
-                f.resolved_at = datetime.now(UTC).isoformat()
-                f.outcome = outcome
-                f.note = note.strip() or None
-                self._save()
-                return f
-        return None
+
+        def close(f: Feedback) -> bool:
+            f.resolved_at = datetime.now(UTC).isoformat()
+            f.outcome = outcome
+            f.note = note.strip() or None
+            return True
+        return self._table.change(feedback_id, close)
 
     def all(self) -> list[Feedback]:
-        return list(self._items)
+        return self._table.all()
 
     def open(self) -> list[Feedback]:
-        return [f for f in self._items if f.resolved_at is None]
+        return [f for f in self.all() if f.resolved_at is None]
 
     @staticmethod
     def render(items: list[Feedback]) -> str:

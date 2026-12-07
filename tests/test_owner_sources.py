@@ -7,6 +7,7 @@ import pytest
 
 from fulla import groupctx, runctx
 from fulla.config import load_config
+from fulla.db import Database
 from fulla.directives import DirectiveStore
 from fulla.groups import OWNER_ID, GroupStore
 from fulla.people import PeopleStore
@@ -117,13 +118,13 @@ def test_the_manager_holds_the_tools_and_its_prompt_shows_its_sources(config, wo
             "linear_update", "linear_comment", "linear_create_issue"} <= names  # the owner's own Linear needs no switch
     assert not {"group_remember", "group_recall"} & names  # the owner's memory is `remember`
     assert not ({t.name for t in social_tools} - {"now"}) & names
-    prompt = manager_prompt(config, DirectiveStore(tmp_path / "d.json"), store=store)
+    prompt = manager_prompt(config, DirectiveStore(Database.at(tmp_path)), store=store)
     assert "# Your sources\nNothing is connected for you yet." in prompt
     assert "`propose_review`" in prompt
     tools.connect_group_source.handler("me", "linear_team", "FUL", "Fulla")
-    prompt = manager_prompt(config, DirectiveStore(tmp_path / "d.json"), store=store)
+    prompt = manager_prompt(config, DirectiveStore(Database.at(tmp_path)), store=store)
     assert "Connected for you: Fulla (linear_team FUL)." in prompt and "other/theirs" not in prompt
-    agents = build_agents(config, DirectiveStore(tmp_path / "d.json"), groups=store.sync(people), store=store)
+    agents = build_agents(config, DirectiveStore(Database.at(tmp_path)), groups=store.sync(people), store=store)
     group = next(a for a in agents if a.name.startswith("fulla-group-"))
     assert "FUL" not in group.system_prompt and "Your sources" not in group.system_prompt
     assert "Fulla (linear_team FUL)" in agents[0].system_prompt
@@ -142,11 +143,11 @@ def test_the_worker_tells_the_managers_id_from_the_server(monkeypatch):
 def test_the_prompt_names_her_own_code_only_once_it_is_a_source(config, world, tmp_path):
     store, _people, _alpha = world
     config.fulla.repo, config.fulla.commit = "nornscode/fulla", "0123456789abcdef"
-    prompt = manager_prompt(config, DirectiveStore(tmp_path / "d.json"), store=store)
+    prompt = manager_prompt(config, DirectiveStore(Database.at(tmp_path)), store=store)
     assert "Your own code is the repository nornscode/fulla, but it is not among your sources" in prompt
     assert "commit 0123456 of it" in prompt
     tools.connect_group_source.handler("me", "github_repo", "NornsCode/Fulla", "Fulla")
-    prompt = manager_prompt(config, DirectiveStore(tmp_path / "d.json"), store=store)
+    prompt = manager_prompt(config, DirectiveStore(Database.at(tmp_path)), store=store)
     assert "Your own code is the repository nornscode/fulla, among your sources" in prompt
     assert "commit 0123456 of it; a commit merged after that one is not running yet" in prompt
     assert "remains the truth about what you can do" in prompt
@@ -161,7 +162,7 @@ def test_the_prompt_names_her_own_code_only_once_it_is_a_source(config, world, t
     assert "call `resolve_gap`" in prompt and "`resolve_feedback`" in prompt
     config.fulla.commit = ""
     assert "Which commit of it you are running is not recorded here." in \
-        manager_prompt(config, DirectiveStore(tmp_path / "d.json"), store=store)
+        manager_prompt(config, DirectiveStore(Database.at(tmp_path)), store=store)
     config.fulla.repo = ""
-    assert "Your own code" not in manager_prompt(config, DirectiveStore(tmp_path / "d.json"), store=store)
+    assert "Your own code" not in manager_prompt(config, DirectiveStore(Database.at(tmp_path)), store=store)
     assert own_code("Robin", None, "", "abc") == ""

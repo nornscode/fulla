@@ -7,6 +7,7 @@ import pytest
 from fulla import runctx
 from fulla.channel import ChannelState
 from fulla.config import load_config
+from fulla.db import Database
 from fulla.directives import DirectiveStore
 from fulla.tools import manager_tools, messages, send_message, social_tools
 from fulla.wake import withheld_for
@@ -58,7 +59,7 @@ def wired():
 
 def test_the_manager_holds_it_and_nobody_else_does(config, tmp_path):
     assert send_message in manager_tools and send_message not in social_tools
-    agents = {a.name: a for a in build_agents(config, DirectiveStore(tmp_path / "d.json"))}
+    agents = {a.name: a for a in build_agents(config, DirectiveStore(Database.at(tmp_path)))}
     assert "send_message" in agents[MANAGER_AGENT].allowed_tools
     for name, agent in agents.items():
         if name != MANAGER_AGENT:
@@ -67,7 +68,7 @@ def test_the_manager_holds_it_and_nobody_else_does(config, tmp_path):
 
 
 def test_the_prompt_says_how_to_use_it(config, tmp_path):
-    prompt = manager_prompt(config, DirectiveStore(tmp_path / "d.json"))
+    prompt = manager_prompt(config, DirectiveStore(Database.at(tmp_path)))
     assert "`send_message`" in prompt and "tmux session" in prompt
 
 
@@ -75,7 +76,7 @@ def test_the_prompt_asks_for_a_conversation_not_a_blast(config, tmp_path):
     """The owner, on a reader's report passed on whole: "let's get through it on
     a few turns". The short lead, the hook and the reader's best option, beside
     the rules they joined."""
-    prompt = manager_prompt(config, DirectiveStore(tmp_path / "d.json"))
+    prompt = manager_prompt(config, DirectiveStore(Database.at(tmp_path)))
     assert "single best answer or next step" in prompt
     assert "No headed sections, bold headers or bullet lists" in prompt
     assert "one short hook" in prompt

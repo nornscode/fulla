@@ -8,6 +8,7 @@ import httpx
 import pytest
 
 from fulla.config import load_config
+from fulla.db import Database
 from fulla.directives import DirectiveStore
 from fulla.tools import web
 from fulla.worker import build_agents
@@ -137,7 +138,7 @@ def test_only_the_reader_holds_the_web(monkeypatch, tmp_path):
     monkeypatch.setenv("FULLA_TELEGRAM_BOT_TOKEN", "t")
     monkeypatch.setenv("FULLA_TELEGRAM_USER_ID", "7")
     monkeypatch.setenv("NORNS_API_KEY", "k")
-    agents = {a.name: a for a in build_agents(load_config(), DirectiveStore(tmp_path / "d.json"))}
+    agents = {a.name: a for a in build_agents(load_config(), DirectiveStore(Database.at(tmp_path)))}
     reader, manager = agents["fulla-reader"], agents["fulla"]
     assert set(reader.allowed_tools) == {"now", "web_search", "fetch_url"}
     assert not any(t.side_effect for t in reader.tools)

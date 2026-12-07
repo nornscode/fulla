@@ -7,6 +7,7 @@ from dataclasses import dataclass, field
 import pytest
 
 from fulla import injection, runctx
+from fulla.db import Database, RunIndex
 from fulla.groups import GroupStore
 from fulla.norns_api import MessageResult
 from fulla.people import PeopleStore
@@ -119,7 +120,7 @@ class FakeClient:
         return True
 
 
-def test_a_groups_reminders_live_in_its_directory_and_a_friends_in_the_shared_index(tmp_path):
+def test_a_groups_reminders_are_scoped_to_it_and_a_friends_are_not(tmp_path):
     store, people = make(tmp_path)
     g = store.sync(people)[0]
     client = FakeClient()
@@ -137,8 +138,8 @@ def test_a_groups_reminders_live_in_its_directory_and_a_friends_in_the_shared_in
         runctx.reset_current_run(token)
     finally:
         runctx.origins_from(None)
-    assert set(json.loads(store.reminders_path(g.id).read_text())) == {"70"}
-    assert set(json.loads((tmp_path / "group_reminders.json").read_text())) == {"71"}
+    index = RunIndex(Database.at(tmp_path), "group_reminder")
+    assert [r for r, _ in index.items(scope=g.id)] == ["70"] and [r for r, _ in index.items(scope="")] == ["71"]
     assert gr.known(70)["parent"] == 9 and gr.known(71)["parent"] == 10 and gr.known(72) is None
     assert gr.drop_group_reminder.handler(70) == "Dropped: leave." and gr.known(70) is None and gr.known(71)
     assert gr.drop_group_reminder.handler(70).startswith("No reminder")

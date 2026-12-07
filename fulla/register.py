@@ -26,6 +26,7 @@ import httpx
 from norns import Norns
 
 from fulla.config import load_config
+from fulla.db import Database
 from fulla.directives import DirectiveStore
 from fulla.hosts import HostStore
 from fulla.soul import Soul
@@ -38,7 +39,7 @@ def declaration(worker_id: str = WORKER_ID, wake_url: str = "") -> dict:
     """Tools and capabilities exactly as the SDK would send them on join."""
     config = load_config()
     data_dir = config.fulla.data_dir
-    agents = build_agents(config, DirectiveStore(data_dir / "directives.json"),
+    agents = build_agents(config, DirectiveStore(Database.at(data_dir)),
                           HostStore(data_dir / "hosts.json"), Soul(data_dir / "soul.md"))
     join = Norns("http://unused")._join_payload(agents, worker_id)
     return {

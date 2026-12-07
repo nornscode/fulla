@@ -2,6 +2,7 @@
 
 import pytest
 
+from fulla.db import Database
 from fulla.people import PeopleStore
 from fulla.tools import people as tools
 
@@ -80,7 +81,7 @@ def test_the_social_agent_carries_nothing_of_the_owners(tmp_path, monkeypatch):
     monkeypatch.setenv("FULLA_TELEGRAM_USER_ID", "7")
     monkeypatch.setenv("NORNS_API_KEY", "k")
     (tmp_path / "soul.md").write_text("I am secretly fond of marmalade, and Robin brushes off gym nudges.\n")
-    directives = DirectiveStore(tmp_path / "d.json")
+    directives = DirectiveStore(Database.at(tmp_path))
     directives.add("Never mention the marmalade.")
     agents = {a.name: a for a in build_agents(load_config(), directives, soul=Soul(tmp_path / "soul.md"))}
     manager, social = agents["fulla"], agents[SOCIAL_AGENT]
