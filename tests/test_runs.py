@@ -6,6 +6,7 @@ import httpx
 from norns.models import AgentResponse, EventResponse, RunResponse
 
 from fulla.config import load_config
+from fulla.db import Database
 from fulla.directives import DirectiveStore
 from fulla.tools import GROUP_TOOL_SETS, group_tools, manager_tools, social_tools
 from fulla.tools import runs as rt
@@ -190,5 +191,5 @@ def test_only_the_manager_holds_it(monkeypatch, tmp_path):
     assert rt.norns_run in manager_tools
     assert rt.norns_run not in social_tools
     assert rt.norns_run not in group_tools(list(GROUP_TOOL_SETS))
-    for agent in build_agents(load_config(), DirectiveStore(tmp_path / "d.json")):
+    for agent in build_agents(load_config(), DirectiveStore(Database.at(tmp_path))):
         assert ("norns_run" in agent.allowed_tools) == (agent.name == "fulla"), agent.name

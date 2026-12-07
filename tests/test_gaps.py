@@ -1,5 +1,6 @@
 import pytest
 
+from fulla.db import Database
 from fulla.feedback import FeedbackStore
 from fulla.gaps import GapStore
 from fulla.review import main as review_main
@@ -8,10 +9,10 @@ from fulla.tools.gaps import list_gaps, note_gap, note_gap_shipped, propose_gap_
 
 
 def test_store_add_same_as_propose_resolve(tmp_path):
-    store = GapStore(tmp_path / "g.json")
+    store = GapStore(Database.at(tmp_path))
     a = store.add("Can you look at this photo?", "cannot see images")
     again = store.add("  look at the screenshot I sent  ", "", same_as=a.id)
-    assert again is a and a.asked == ["Can you look at this photo?", "look at the screenshot I sent"]
+    assert again.id == a.id and again.asked == ["Can you look at this photo?", "look at the screenshot I sent"]
     b = store.add("Email Sam for me", "no email")
     assert [g.id for g in store.open()] == [1, 2]
     with pytest.raises(ValueError):
@@ -22,7 +23,7 @@ def test_store_add_same_as_propose_resolve(tmp_path):
     # A closed gap is not reopened by same_as; a new one starts.
     assert store.add("Email Sam", "no email", same_as=b.id).id == 3
 
-    out = GapStore.render(GapStore(tmp_path / "g.json").all())
+    out = GapStore.render(GapStore(Database.at(tmp_path)).all())
     assert "#1 (" in out and "asked 2 times" in out and "missing: cannot see images" in out
     assert "    asked: Can you look at this photo?" in out
     assert "rung 6 (a change to Fulla itself (or to Norns)): Norns passes image blocks" in out
@@ -30,21 +31,21 @@ def test_store_add_same_as_propose_resolve(tmp_path):
 
 
 def test_capability_feedback_moves_to_gaps_once(tmp_path):
-    feedback = FeedbackStore(tmp_path / "feedback.json")
+    feedback = FeedbackStore(Database.at(tmp_path))
     feedback.add("Upload a photo and look at it", "capability I lack")
     feedback.add("Too long.", "morning brief")
-    gaps = GapStore(tmp_path / "gaps.json")
+    gaps = GapStore(Database.at(tmp_path))
     moved = gaps.migrate_feedback(feedback)
     assert [g.asked for g in moved] == [["Upload a photo and look at it"]]
     assert moved[0].from_feedback == [1]
     assert [f.text for f in feedback.open()] == ["Too long."]
     assert feedback.all()[0].note == "moved to gap #1"
-    assert gaps.migrate_feedback(FeedbackStore(tmp_path / "feedback.json")) == []
-    assert len(GapStore(tmp_path / "gaps.json").all()) == 1
+    assert gaps.migrate_feedback(FeedbackStore(Database.at(tmp_path))) == []
+    assert len(GapStore(Database.at(tmp_path)).all()) == 1
 
 
 def test_tools(tmp_path):
-    tool_mod.init(store=GapStore(tmp_path / "g.json"))
+    tool_mod.init(store=GapStore(Database.at(tmp_path)))
     assert note_gap.handler("Can you read my email?", "no email access") == "Noted as gap #1."
     assert note_gap.handler("check my inbox", "", same_as=1) == "Noted as gap #1 (asked 2 times now)."
     assert "check my inbox" in list_gaps.handler()
@@ -75,7 +76,7 @@ def test_tools(tmp_path):
 
 def test_cli(tmp_path, monkeypatch, capsys):
     monkeypatch.setenv("FULLA_DATA_DIR", str(tmp_path))
-    GapStore(tmp_path / "gaps.json").add("See my photo", "no vision")
+    GapStore(Database.at(tmp_path)).add("See my photo", "no vision")
     assert review_main(["gaps"]) == 0
     assert "See my photo" in capsys.readouterr().out
     assert review_main(["resolve-gap", "1", "--note", "needs Norns"]) == 0

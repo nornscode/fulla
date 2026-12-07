@@ -43,6 +43,7 @@ from fulla.calendar import Calendars
 from fulla.channel import Channel, ChannelState
 from fulla.coding import CodingGuard, Sandboxes
 from fulla.config import Config, load_config
+from fulla.db import Database
 from fulla.directives import DirectiveStore
 from fulla.facts import FactStore
 from fulla.feedback import FeedbackStore
@@ -106,11 +107,12 @@ def _setup(config: Config):
 
     client = NornsClient(config.norns.runtime_url, api_key=config.norns.api_key)
     api = NornsApi(config.norns.runtime_url, config.norns.api_key)
-    store = FactStore(data_dir / "facts.json")
+    db = Database.at(data_dir)
+    store = FactStore(db)
     calendars = Calendars(config.fulla.calendars, config.fulla.timezone, path=data_dir / "calendars.json")
-    directives = DirectiveStore(data_dir / "directives.json")
-    feedback = FeedbackStore(data_dir / "feedback.json")
-    gaps = GapStore(data_dir / "gaps.json")
+    directives = DirectiveStore(db)
+    feedback = FeedbackStore(db)
+    gaps = GapStore(db)
     for g in gaps.migrate_feedback(feedback):
         logger.info("moved feedback #%s to gap #%s", g.from_feedback[0], g.id)
     hosts = HostStore(data_dir / "hosts.json")

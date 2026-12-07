@@ -22,7 +22,6 @@ coding agent wrote reaches the manager through it.
 
 from __future__ import annotations
 
-import json
 import re
 import time
 from pathlib import Path
@@ -32,6 +31,7 @@ import httpx
 from norns import NornsClient, tool
 
 from fulla import runctx, zones
+from fulla.db import Database, RunIndex
 
 FOLLOWUP_AGENT = "fulla-followup"
 WATCH_AGENT = "fulla-watch"
@@ -39,7 +39,7 @@ MANAGER_AGENT = "fulla"
 TERMINAL = {"completed", "failed", "error", "cancelled"}
 
 _client: NornsClient | None = None
-_index: Path | None = None
+_index: RunIndex | None = None
 _tz = "UTC"
 _conversation_key = ""
 
@@ -47,22 +47,9 @@ _conversation_key = ""
 def init(*, client: NornsClient, data_dir: Path, timezone: str, conversation_key: str):
     global _client, _index, _tz, _conversation_key
     _client = client
-    _index = data_dir / "followups.json"
+    _index = RunIndex(Database.at(data_dir), "followup")
     _tz = timezone
     _conversation_key = conversation_key
-
-
-def _load() -> dict[str, dict]:
-    if _index and _index.exists():
-        return json.loads(_index.read_text() or "{}")
-    return {}
-
-
-def _save(index: dict[str, dict]):
-    _index.parent.mkdir(parents=True, exist_ok=True)
-    tmp = _index.with_suffix(".tmp")
-    tmp.write_text(json.dumps(index, indent=2))
-    tmp.replace(_index)  # pyright: ignore[reportArgumentType]
 
 
 def _slug(text: str) -> str:
@@ -86,9 +73,7 @@ def schedule_followup(what: str, due_at: str) -> str:
         f"Key: {key}\nDue: {due.isoformat(timespec='seconds')}",
         conversation_key=key,
     )
-    index = _load()
-    index[str(result.run_id)] = {"what": what, "due_at": due.isoformat(timespec="minutes"), "key": key}
-    _save(index)
+    _index.put(result.run_id, {"what": what, "due_at": due.isoformat(timespec="minutes"), "key": key})
     return f"Follow-up set (run {result.run_id}): {what} at {zones.show(due)}"
 
 
@@ -109,42 +94,39 @@ def watch_environment(what: str, environment_id: str, job_id: str = "") -> str:
         f"Key: {key}\nEnvironment: {environment_id}\nJob: {job_id or 'none'}",
         conversation_key=key,
     )
-    index = _load()
-    index[str(result.run_id)] = {"what": what, "due_at": "when it changes", "key": key,
-                                 "watch": job_id or environment_id}
-    _save(index)
+    _index.put(result.run_id, {"what": what, "due_at": "when it changes", "key": key,
+                               "watch": job_id or environment_id})
     return f"Watching (run {result.run_id}): {what}"
 
 
 @tool
 def list_followups() -> str:
     """Your own check-backs still to come: what, and when."""
-    index = _load()
-    lines, still_open = [], {}
-    for run_id, entry in index.items():
+    lines, closed = [], []
+    for run_id, entry in _index.items():
         if entry.get("delivered"):
+            closed.append(run_id)
             continue
         try:
             status = _client.get_run(int(run_id)).status
         except Exception:
             status = "unknown"
         if status in TERMINAL:
+            closed.append(run_id)
             continue
-        still_open[run_id] = entry
         lines.append(f"run {run_id}: {entry['what']} at {entry['due_at']}")
-    if still_open != index:
-        _save(still_open)
+    if closed:
+        _index.remove(*closed)
     return "\n".join(lines) if lines else "No follow-ups pending."
 
 
 @tool(side_effect=True)  # pyright: ignore[reportCallIssue]
 def drop_followup(run_id: int) -> str:
     """Call off a follow-up by its run id (from `list_followups`), when it is no longer needed."""
-    index = _load()
-    entry = index.pop(str(run_id), None)
+    entry = _index.get(run_id)
     if entry is None:
         return f"No pending follow-up with run id {run_id}."
-    _save(index)
+    _index.remove(run_id)
     return f"Dropped follow-up: {entry['what']}"
 
 
@@ -159,13 +141,12 @@ def deliver_followup(key: str, state: str = "") -> str:
     """Post this follow-up into the manager's conversation. `key` is the Key line of your
     message; `state`, for a watch, is the state you saw. Once only: the index says whether
     it has gone, so a retry cannot post twice."""
-    index = _load()
     # The run delivering is the entry's own (the index is keyed by it), so the key the
     # model copied is only a fallback: a watcher that mangled it still delivers.
     run_id = str(runctx.current_run_id() or "")
-    entry = index.get(run_id)
+    entry = _index.get(run_id) if run_id else None
     if entry is None:
-        run_id, entry = next(((r, e) for r, e in index.items() if e.get("key") == key), (None, None))
+        run_id, entry = next(((r, e) for r, e in _index.items() if e.get("key") == key), (None, None))
     if entry is None:
         return "Dropped: this follow-up was called off. Finish."
     if entry.get("delivered"):
@@ -181,6 +162,5 @@ def deliver_followup(key: str, state: str = "") -> str:
             return "Busy: the conversation has a turn in flight. Wait 60 seconds and try again."
         raise
     entry["delivered"] = True
-    index[run_id] = entry  # pyright: ignore[reportArgumentType]
-    _save(index)
+    _index.put(run_id, entry)  # pyright: ignore[reportArgumentType]
     return f"Delivered: {entry['what']}"

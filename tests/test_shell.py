@@ -12,6 +12,7 @@ import pytest
 
 from fulla import hosts as hosts_mod
 from fulla.config import HostConfig, load_config
+from fulla.db import Database
 from fulla.directives import DirectiveStore
 from fulla.host import carrier
 from fulla.hosts import HostStore, announce, parse_announcement
@@ -200,7 +201,7 @@ def test_the_announcement_carries_the_switch_and_the_manager_allowlists_both_kin
     monkeypatch.setenv("FULLA_TELEGRAM_BOT_TOKEN", "t")
     monkeypatch.setenv("FULLA_TELEGRAM_USER_ID", "7")
     monkeypatch.setenv("NORNS_API_KEY", "k")
-    manager = build_agents(load_config(), DirectiveStore(tmp_path / "d.json"), store)[0]
+    manager = build_agents(load_config(), DirectiveStore(Database.at(tmp_path)), store)[0]
     for name in ("mac_exec", "mac_read_file", "box_exec", "box_glob", "box_tmux_send"):
         assert name in manager.allowed_tools
     assert set(tool_names("box")) <= set(host_tool_names(store))
@@ -288,7 +289,7 @@ def test_the_mac_queue_holds_no_shell_and_the_mac_worker_wires_the_origin(monkey
     monkeypatch.setenv("NORNS_API_KEY", "k")
     monkeypatch.setenv("FULLA_SHELL", "1")
     config = load_config()
-    manager, _, mac_task, *_ = build_agents(config, DirectiveStore(tmp_path / "d.json"))
+    manager, _, mac_task, *_ = build_agents(config, DirectiveStore(Database.at(tmp_path)))
     assert set(tool_names("mac")) <= set(manager.allowed_tools)
     assert not set(tool_names("mac")) & set(mac_task.allowed_tools) and "mac_things_add" in mac_task.allowed_tools
 
