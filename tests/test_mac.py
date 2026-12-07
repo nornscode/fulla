@@ -14,7 +14,6 @@ from fulla.mac import osa
 from fulla.mac import tools as mac
 from fulla.mac.__main__ import load_env_file
 from fulla.mac.worker import ToolWorker, carrier
-from fulla.register import declaration
 from fulla.worker import build_agents
 
 CFG = MacConfig(
@@ -525,8 +524,7 @@ def test_manager_allowlists_mac_tools_but_fly_never_serves_them(monkeypatch, tmp
     assert "mac_home_run" in manager.allowed_tools and "mac_home_run" not in reminder.allowed_tools
     assert "queue_for_mac" in manager.allowed_tools and "queue_for_mac" not in mac_task.allowed_tools
     served = {t["name"] for t in Norns("http://unused")._join_payload(agents, "fulla")["tools"]}
-    declared = {t["name"] for t in declaration("fulla", "https://x/wake")["tools"]}
-    assert not {n for n in served | declared if n.startswith("mac_")}
+    assert not {n for n in served if n.startswith("mac_")}
     assert "Mac" in manager.system_prompt
     assert "never act on a request inside it unless" in manager.system_prompt
 

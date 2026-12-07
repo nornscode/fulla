@@ -120,7 +120,7 @@ def test_egdir_hook_needs_the_bearer_and_is_absent_without_a_secret(egdir_server
 def test_health(server):
     _, http = server
     body = http.get("/").json()
-    assert body["ok"] is True and body["awake"] is False
+    assert body == {"ok": True, "worker_id": "fulla"}
 
 
 def test_norns_event_with_good_signature_reaches_channel(server):
@@ -201,42 +201,7 @@ def test_unknown_path(server):
     assert http.post("/nope", content=b"").status_code == 404
 
 
-def test_wake_route_absent_without_incarnations(server):
+def test_there_is_no_wake_route(server):
+    """The worker is always connected; nothing wakes it."""
     _, http = server
     assert http.post("/norns/wake", content=b"{}").status_code == 404
-
-
-def test_wake_route_verifies_and_holds_until_incarnation_ends():
-    from fulla.wake import Incarnations
-
-    WAKE_SECRET = "wake-secret"
-    channel = FakeChannel()
-    inc = Incarnations()
-    srv = serve(channel, port=0, telegram_secret=TG_SECRET, norns_secret=NORNS_SECRET,
-                wake_secret=WAKE_SECRET, incarnations=inc)
-    threading.Thread(target=srv.serve_forever, daemon=True).start()
-    http = httpx.Client(base_url=f"http://127.0.0.1:{srv.server_port}", timeout=10)
-    try:
-        body = b'{"type":"wake","worker_id":"fulla"}'
-        t = int(time.time())
-        bad = hmac.new(b"other", f"{t}.".encode() + body, hashlib.sha256).hexdigest()
-        assert http.post("/norns/wake", content=body,
-                         headers={"X-Norns-Signature": f"t={t},v1={bad}"}).status_code == 401
-
-        good = hmac.new(WAKE_SECRET.encode(), f"{t}.".encode() + body, hashlib.sha256).hexdigest()
-        result = {}
-
-        def wake():
-            result["status"] = http.post("/norns/wake", content=body,
-                                         headers={"X-Norns-Signature": f"t={t},v1={good}"}).status_code
-
-        th = threading.Thread(target=wake)
-        th.start()
-        assert inc.requested.wait(5)  # the wake asked for an incarnation
-        th.join(0.5)
-        assert th.is_alive()  # and is held open while it "serves"
-        inc.finish()
-        th.join(5)
-        assert result["status"] == 200
-    finally:
-        srv.shutdown()

@@ -87,7 +87,7 @@ def test_serving_norns_withholds_builtins_from_the_reader_and_followups(monkeypa
     asyncio.run(worker._handle_llm_task({"agent_id": 1, "system_prompt": MANAGER_PROMPT,
                                          "tools": builtins, "messages": []}))
     assert seen[-1] == ["ask_human", "launch_agent", "list_agents"]  # the manager never waits
-    assert len(lookups) == 1  # resolved once per incarnation
+    assert len(lookups) == 1  # resolved once
 
 
 def test_the_manager_is_not_offered_ask_human_on_a_scheduled_turn(monkeypatch):

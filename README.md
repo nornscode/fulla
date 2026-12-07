@@ -37,7 +37,7 @@ Send the bot `/start`, then try “Remind me to feed the starter at 8 pm.” To 
 
 ## How it works
 
-Fulla uses Norns to manage conversations, timers, and reminders. Each reminder runs separately, so you can keep chatting while it's pending. In production, Fulla runs on Fly and stops when idle. Incoming messages and Norns requests wake it. [Norns](https://github.com/nornscode/norns) · [Architecture](docs/architecture.md)
+Fulla uses Norns to manage conversations, timers, and reminders. Each reminder runs separately, so you can keep chatting while it's pending. In production, Fulla runs on Fly, always on. [Norns](https://github.com/nornscode/norns) · [Architecture](docs/architecture.md)
 
 ## Development
 

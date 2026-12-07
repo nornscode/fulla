@@ -2,7 +2,7 @@
 
 ## Process model
 
-In production, one Fly app and one process, asleep between requests. The HTTP server (`server.py`) answers three callers: Norns's wake for the worker half, Norns's run webhook for the channel half, and the messenger's inbound: Telegram's webhook, or the Signal forwarder's signed POSTs to `/signal`. The worker incarnation loop (`wake.py`) runs in the main thread and is driven by wake requests, each held open while the worker serves. Norns is the only process that runs all day.
+In production, one Fly app and one process, always on. The HTTP server (`server.py`) answers Norns's run webhook for the channel half and the messengers' inbound: Telegram's webhook, the Signal forwarder's signed POSTs to `/signal`, Twilio's to `/sms`. The SDK worker (`wake.ServingNorns`) runs in the main thread, connected to Norns the whole time; it upserts the agent definitions when it starts, and a reconnect sends only its tools, so what was pushed over REST since stays. It used to sleep between requests as a serverless worker woken by Norns; the saving was a few dollars a month, and a machine that would not start looked like Norns timing out.
 
 Locally, `fulla` runs the worker all the time and polls the messenger (Telegram's getUpdates, or signal-cli's receive stream); run events still arrive over HTTP from the local Norns, so there is one outbound path in both shapes.
 
@@ -85,7 +85,7 @@ owner taps Cancel ──► POST /runs/:id/cancel ──► edit to "Cancelled."
                                                 events are not relayed
 
 cold start ──► reconcile: GET /runs, post any waiting question not yet posted,
-               take down Working… for runs that ended while asleep, send pending
+               take down Working… for runs that ended while it was down, send pending
 ```
 
 Pending messages are new chat, never an answer: while the standing
@@ -109,7 +109,7 @@ Four triggers run in the standing conversation: the morning brief, a check-in ev
 
 A messenger is a `transport.Transport`; the channel calls six things on it (send, edit, delete, typing, react, acknowledge a button) and reads one `Inbound` shape, which says which transport it came in on. `telegram.py` is one, `signal.py` another, `sms.py` the third, and the channel holds any of them at once by name. It thinks in addresses, `telegram:<chat>`, `signal:<number>` or `sms:<number>`: each run the owner starts remembers its origin address (`origins` in the state file) and is answered, questioned and shown as Working… there; a run with no origin (a scheduled turn, a reminder) goes to the primary address, `channel.primary`. All the owner's addresses share the one standing conversation, so Fulla has one memory of them whichever app they pick up. Messages are named by address and id together, since a Telegram id and a Signal timestamp can be the same number.
 
-signal-cli cannot live in the Fulla app: it is a JVM that must stay connected, and the app sleeps. So it is a second Fly app, `fulla-signal` (`deploy/signal/`): the signal-cli-rest-api image in json-rpc mode, one machine always on, a volume for the account's keys, no public service. Fulla sends by calling it over the private network. Upstream's s6 init cannot run there (it insists on PID 1, which Fly's own init holds), so `run.py` is the entrypoint: it starts upstream's two processes and the forwarder, and restarts what dies. Inbound is its websocket, which the forwarder in the same container (`forward.py`) holds open, POSTing each data message to `https://fulla.fly.dev/signal` with an `X-Norns-Signature` made from a secret derived from the webhook's (`signature.signal_secret_token`). A POST starts Fulla's machine like any other request. Receipts and typing are not forwarded; each would wake it.
+signal-cli does not live in the Fulla app: it is a JVM that must stay connected, and the app restarts on every deploy, so a Fulla deploy or crash would drop it. So it is a second Fly app, `fulla-signal` (`deploy/signal/`): the signal-cli-rest-api image in json-rpc mode, one machine always on, a volume for the account's keys, no public service. Fulla sends by calling it over the private network. Upstream's s6 init cannot run there (it insists on PID 1, which Fly's own init holds), so `run.py` is the entrypoint: it starts upstream's two processes and the forwarder, and restarts what dies. Inbound is its websocket, which the forwarder in the same container (`forward.py`) holds open, POSTing each data message to `https://fulla.fly.dev/signal` with an `X-Norns-Signature` made from a secret derived from the webhook's (`signature.signal_secret_token`). While Fulla is down the forwarder keeps the spool and retries. Receipts and typing are not forwarded.
 
 Signal's servers hand a message over once, so the forwarder must not lose it. Each envelope is written to a spool directory on the volume before anything else, and a delivery thread sends the spool oldest first, retrying the head until Fulla answers 2xx: a cold machine (several seconds), a deploy, or a wrong secret all just mean the message waits on disk, in order. The guarantee carries through Fulla's door. The channel calls a message handled only once it is safe: Norns has it, or it sits in `pending` in the state file. If Norns cannot be reached, `handle` raises `NotTaken` and the server answers 503, so the forwarder (or Telegram, which retries for a day) brings the message again; a redelivery of a message already kept in `pending` is used as the retry timer for the flush. A reply lost on the way back means the same message arrives twice, so the channel remembers the ids it has handled (`handled` in its state file) and ignores a redelivery once Norns has it.
 
@@ -136,6 +136,6 @@ The owner's own sources go through the same door. `data/groups/owner/` is a dire
   wouldn't cancel the run.
 
 - A nudge when a question goes unanswered. `ask_human` parks indefinitely and has no timeout; adding one to Norns is the planned fix, not a loop in the worker.
-- A relay for a completion missed while asleep. Reconcile covers questions, which stay visible as `waiting`; a missed `run.completed` is gone. Norns has no delivery log yet.
+- A relay for a completion missed while down (a deploy, a crash). Reconcile covers questions, which stay visible as `waiting`; a missed `run.completed` is gone. Norns has no delivery log yet.
 - Email. Calendar is in (read-only iCal feeds); email waits until the loop has earned trust.
 - Structured asks. Questions are strings and answers are strings. The channel maps buttons onto that; typed asks are a Norns change.

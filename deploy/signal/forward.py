@@ -1,7 +1,7 @@
 """Turn signal-cli-rest-api's receive stream into signed POSTs to Fulla.
 
-Runs beside signal-cli on the signal machine. Fulla sleeps between requests
-and must not hold a websocket open, so this holds it instead and POSTs
+Runs beside signal-cli on the signal machine, which keeps signal-cli's
+receive stream open through every Fulla deploy and restart, and POSTs
 each envelope to FULLA_URL/signal, signed Stripe-style with
 FULLA_SIGNAL_SECRET (from `fulla-signal-secret`) in X-Norns-Signature, the
 way Norns signs its own calls. It filters nothing: Fulla's server decides

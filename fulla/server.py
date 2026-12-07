@@ -1,4 +1,4 @@
-"""One HTTP surface for everything that can wake Fulla.
+"""One HTTP surface for everything that reaches Fulla.
 
   POST /telegram       an update from Telegram's webhook, authenticated by
                        X-Telegram-Bot-Api-Secret-Token
@@ -8,8 +8,6 @@
                        with X-Twilio-Signature (the account's auth token over
                        the URL and the fields); answered with empty TwiML
   POST /norns/events   a run webhook delivery from Norns, X-Norns-Signature
-  POST /norns/wake     a serverless-worker wake from Norns, X-Norns-Signature;
-                       held open while the worker serves
   POST /hosts          a machine worker announcing itself (see hosts.py),
                        X-Norns-Signature with the Norns API key as the secret
   POST /confirm/claim  a machine claiming a payload the owner approved in
@@ -21,11 +19,7 @@
                        (OwnTracks in HTTP mode, see location.py), Basic auth
                        with FULLA_LOCATION_TOKEN as the password, or bearer;
                        answered with an empty JSON list, as OwnTracks expects
-  GET  /               health, and whether a worker incarnation is up
-
-On Fly the machine starts for the first request and stops a few minutes
-after the last one closes. A wake stays open for as long as the worker is
-serving, so the machine lives exactly that long.
+  GET  /               health
 """
 
 from __future__ import annotations
@@ -47,7 +41,6 @@ from fulla.location import Fix, Transition, parse_owntracks
 from fulla.signal import parse_envelope
 from fulla.signature import verify
 from fulla.telegram import parse_update
-from fulla.wake import Incarnations
 
 log = logging.getLogger("fulla.server")
 
@@ -59,8 +52,6 @@ def make_handler(
     *,
     telegram_secret: str,
     norns_secret: str,
-    wake_secret: str = "",
-    incarnations: Incarnations | None = None,
     worker_id: str = "fulla",
     host_secret: str = "",
     on_host: Callable[[dict], list[str]] | None = None,
@@ -77,8 +68,7 @@ def make_handler(
     to, which its signature covers."""
     class Handler(BaseHTTPRequestHandler):
         def do_GET(self):
-            self._json(200, {"ok": True, "worker_id": worker_id,
-                             "awake": bool(incarnations and incarnations.awake)})
+            self._json(200, {"ok": True, "worker_id": worker_id})
 
         def do_POST(self):
             body = self.rfile.read(int(self.headers.get("content-length", 0)))
@@ -90,8 +80,6 @@ def make_handler(
                 self._sms(body)
             elif self.path == "/norns/events":
                 self._norns_event(body)
-            elif self.path == "/norns/wake" and incarnations is not None:
-                self._norns_wake(body)
             elif self.path == "/hosts" and on_host is not None:
                 self._host(body)
             elif self.path == "/confirm/claim" and host_secret:
@@ -306,15 +294,6 @@ def make_handler(
                 log.exception("handling run event failed")
                 self._json(500, {"error": "handler failed"})
                 return
-            self._json(200, {"ok": True})
-
-        def _norns_wake(self, body: bytes):
-            if not verify(wake_secret, body, self.headers.get("x-norns-signature", "")):
-                log.warning("wake with bad signature from %s", self.client_address[0])
-                self._json(401, {"error": "bad signature"})
-                return
-            log.info("wake received: %s", body.decode(errors="replace"))
-            incarnations.wait_for_end_of_current()  # pyright: ignore[reportOptionalMemberAccess]
             self._json(200, {"ok": True})
 
         def _json(self, status: int, payload: dict | list):
