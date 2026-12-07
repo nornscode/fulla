@@ -8,6 +8,7 @@ from norns import Norns
 
 from fulla import confirm
 from fulla.config import MacConfig, load_config
+from fulla.db import Database
 from fulla.directives import DirectiveStore
 from fulla.mac import osa
 from fulla.mac import tools as mac
@@ -513,7 +514,7 @@ def test_manager_allowlists_mac_tools_but_fly_never_serves_them(monkeypatch, tmp
     monkeypatch.setenv("FULLA_TELEGRAM_USER_ID", "7")
     monkeypatch.setenv("NORNS_API_KEY", "k")
     config = load_config()
-    agents = build_agents(config, DirectiveStore(tmp_path / "d.json"))
+    agents = build_agents(config, DirectiveStore(Database.at(tmp_path)))
     manager, reminder, mac_task, *_ = agents
     assert "mac_applescript" in manager.allowed_tools and "draft_imessage" in manager.allowed_tools
     # The manager drafts; only a run the owner's tap started delivers.

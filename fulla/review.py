@@ -22,6 +22,7 @@ import os
 import sys
 from pathlib import Path
 
+from fulla.db import Database
 from fulla.feedback import OUTCOMES, FeedbackStore
 from fulla.gaps import GapStore
 
@@ -44,7 +45,7 @@ def main(argv: list[str] | None = None) -> int:
 
     data_dir = Path(os.environ.get("FULLA_DATA_DIR", "./data"))
     if args.command in ("gaps", "resolve-gap"):
-        gaps = GapStore(data_dir / "gaps.json")
+        gaps = GapStore(Database.at(data_dir))
         if args.command == "gaps":
             print(GapStore.render(gaps.all() if args.all else gaps.open()))
             return 0
@@ -54,7 +55,7 @@ def main(argv: list[str] | None = None) -> int:
             return 1
         print(f"Gap #{g.id} closed.")
         return 0
-    store = FeedbackStore(data_dir / "feedback.json")
+    store = FeedbackStore(Database.at(data_dir))
     if args.command == "list":
         print(FeedbackStore.render(store.all() if args.all else store.open()))
         return 0

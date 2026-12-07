@@ -20,6 +20,7 @@ from fulla.coding import (
     Sandboxes,
 )
 from fulla.config import load_config
+from fulla.db import Database, RunIndex
 from fulla.groups import CATALOGUE, GroupStore, group_agent_name
 from fulla.people import PeopleStore
 from fulla.tools import group_reminders as gr
@@ -218,7 +219,7 @@ class Client:
         return SimpleNamespace(run_id=70)
 
 
-def test_a_check_back_is_indexed_in_the_groups_directory(tmp_path):
+def test_a_check_back_is_indexed_under_its_group(tmp_path):
     store, testing, _ = stores(tmp_path)
     client = Client()
     gr.init(client=client, data_dir=tmp_path, timezone="America/Vancouver", groups=store)
@@ -234,7 +235,9 @@ def test_a_check_back_is_indexed_in_the_groups_directory(tmp_path):
     agent, content, key = client.messages[0]
     assert agent == "fulla-group-reminder" and key.startswith("group-followup:")
     assert content.startswith("What: check back: job_7 in env_1: report it\nDue: ")
-    entry = json.loads(store.reminders_path(testing.id).read_text())["70"]
+    index = RunIndex(Database.at(tmp_path), "group_reminder")
+    entry = index.get(70)
+    assert index.scope_of(70) == testing.id
     assert entry["followup"] is True and entry["parent"] == 9 and entry["what"] == "job_7 in env_1: report it"
 
 

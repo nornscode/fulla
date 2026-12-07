@@ -20,10 +20,10 @@ web page or other text someone else wrote; the tool and the prompt say so.
 
 from __future__ import annotations
 
-import json
-from dataclasses import asdict, dataclass, field
+from dataclasses import dataclass, field
 from datetime import UTC, datetime
-from pathlib import Path
+
+from fulla.db import Database, Table
 
 # The ladder, from the self-improvement design. The review picks the lowest that fits.
 RUNGS = {
@@ -62,73 +62,63 @@ class Gap:
 
 
 class GapStore:
-    def __init__(self, path: Path):
-        self.path = path
-        self._items: list[Gap] = []
-        if path.exists():
-            self._items = [Gap(**g) for g in json.loads(path.read_text() or "[]")]
-
-    def _save(self):
-        self.path.parent.mkdir(parents=True, exist_ok=True)
-        tmp = self.path.with_suffix(".tmp")
-        tmp.write_text(json.dumps([asdict(g) for g in self._items], indent=2))
-        tmp.replace(self.path)
+    def __init__(self, db: Database):
+        self._table = Table(db, "gaps", Gap)
 
     def get(self, gap_id: int) -> Gap | None:
-        return next((g for g in self._items if g.id == gap_id), None)
+        return self._table.get(gap_id)
 
     def add(self, asked: str, missing: str, same_as: int = 0) -> Gap:
         """A new gap, or `asked` added to gap `same_as` when that one is open."""
         asked = asked.strip()
-        same = self.get(same_as) if same_as else None
-        if same is not None and same.resolved_at is None:
-            same.asked.append(asked)
-            same.last_asked_at = _now()
-            if missing.strip() and not same.missing:
-                same.missing = missing.strip()
-            self._save()
+
+        def again(g: Gap) -> bool:
+            if g.resolved_at is not None:
+                return False
+            g.asked.append(asked)
+            g.last_asked_at = _now()
+            if missing.strip() and not g.missing:
+                g.missing = missing.strip()
+            return True
+        same = self._table.change(same_as, again) if same_as else None
+        if same is not None:
             return same
         now = _now()
-        g = Gap(id=max((g.id for g in self._items), default=0) + 1, asked=[asked],
-                missing=missing.strip(), created_at=now, last_asked_at=now)
-        self._items.append(g)
-        self._save()
-        return g
+        return self._table.insert(asked=[asked], missing=missing.strip(), created_at=now, last_asked_at=now)
 
     def propose(self, gap_id: int, rung: int, proposal: str) -> Gap | None:
         if rung not in RUNGS:
             raise ValueError("rung must be 1 to 6")
-        g = self.get(gap_id)
-        if g is None or g.resolved_at is not None:
-            return None
-        g.rung, g.proposal, g.proposed_at = rung, proposal.strip(), _now()
-        self._save()
-        return g
+
+        def set_proposal(g: Gap) -> bool:
+            if g.resolved_at is not None:
+                return False
+            g.rung, g.proposal, g.proposed_at = rung, proposal.strip(), _now()
+            return True
+        return self._table.change(gap_id, set_proposal)
 
     def mark_shipped(self, gap_id: int, commit: str, summary: str) -> Gap | None:
         """Note that `commit` appears to address an open gap. A note for the
         morning brief to ask about; it closes nothing."""
-        g = self.get(gap_id)
-        if g is None or g.resolved_at is not None:
-            return None
-        g.shipped, g.shipped_at = shipped_text(commit, summary), _now()
-        self._save()
-        return g
+        def note(g: Gap) -> bool:
+            if g.resolved_at is not None:
+                return False
+            g.shipped, g.shipped_at = shipped_text(commit, summary), _now()
+            return True
+        return self._table.change(gap_id, note)
 
     def resolve(self, gap_id: int, note: str = "") -> Gap | None:
-        g = self.get(gap_id)
-        if g is None:
-            return None
-        g.resolved_at = _now()
-        g.note = note.strip() or None
-        self._save()
-        return g
+        def close(g: Gap) -> bool:
+            g.resolved_at = _now()
+            g.note = note.strip() or None
+            return True
+        return self._table.change(gap_id, close)
 
     def all(self) -> list[Gap]:
-        return list(self._items)
+        return self._table.all()
 
     def open(self) -> list[Gap]:
-        return [g for g in self._items if g.resolved_at is None]
+        return [g for g in self.all() if g.resolved_at is None]
 
     def migrate_feedback(self, feedback) -> list[Gap]:
         """Move open feedback that the old prompt filed as "capability I lack"
@@ -138,12 +128,8 @@ class GapStore:
         for f in feedback.open():
             if "capability i lack" not in f.context.lower():
                 continue
-            now = _now()
-            g = Gap(id=max((g.id for g in self._items), default=0) + 1, asked=[f.text],
-                    missing="", created_at=f.created_at, last_asked_at=now,
-                    from_feedback=[f.id])
-            self._items.append(g)
-            self._save()
+            g = self._table.insert(asked=[f.text], missing="", created_at=f.created_at,
+                                   last_asked_at=_now(), from_feedback=[f.id])
             feedback.resolve(f.id, "done", f"moved to gap #{g.id}")
             moved.append(g)
         return moved

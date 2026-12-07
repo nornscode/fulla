@@ -1,20 +1,21 @@
+from fulla.db import Database
 from fulla.directives import DirectiveStore
 from fulla.tools import directives as tool_mod
 from fulla.tools.directives import drop_directive, list_directives, set_directive
 
 
 def test_store_persists_and_renders(tmp_path):
-    store = DirectiveStore(tmp_path / "d.json")
+    store = DirectiveStore(Database.at(tmp_path))
     assert store.render() == "(none yet)"
     a = store.add("Act like my manager. Give me hard feedback.")
     b = store.add("Never suggest the gym before 9am.")
-    assert DirectiveStore(tmp_path / "d.json").render() == f"{a.id}. {a.text}\n{b.id}. {b.text}"
+    assert DirectiveStore(Database.at(tmp_path)).render() == f"{a.id}. {a.text}\n{b.id}. {b.text}"
     assert store.remove(a.id) and not store.remove(a.id)
     assert store.render() == f"{b.id}. {b.text}"
 
 
 def test_tools_push_the_prompt_on_change(tmp_path):
-    store = DirectiveStore(tmp_path / "d.json")
+    store = DirectiveStore(Database.at(tmp_path))
     pushes = []
     tool_mod.init(store=store, push_prompt=lambda: pushes.append(store.render()))
 
@@ -28,7 +29,7 @@ def test_tools_push_the_prompt_on_change(tmp_path):
 
 
 def test_push_failure_is_reported_not_raised(tmp_path):
-    store = DirectiveStore(tmp_path / "d.json")
+    store = DirectiveStore(Database.at(tmp_path))
 
     def boom():
         raise RuntimeError("norns down")
@@ -47,7 +48,7 @@ def test_directives_are_rendered_into_the_manager_prompt(tmp_path, monkeypatch):
     monkeypatch.setenv("FULLA_TELEGRAM_USER_ID", "7")
     monkeypatch.setenv("NORNS_API_KEY", "k")
     config = load_config()
-    store = DirectiveStore(tmp_path / "d.json")
+    store = DirectiveStore(Database.at(tmp_path))
     store.add("Give me hard feedback.")
     assert "1. Give me hard feedback." in manager_prompt(config, store)
     manager = build_agents(config, store)[0]

@@ -9,6 +9,7 @@ import pytest
 
 from fulla import evals, shell, tmux
 from fulla.config import load_config
+from fulla.db import Database
 from fulla.directives import DirectiveStore
 from fulla.mac.tools import mac_tools
 from fulla.schedule import TURNS
@@ -158,6 +159,6 @@ def test_the_standing_prompt_stays_within_its_budget(monkeypatch, tmp_path):
     monkeypatch.setenv("FULLA_TELEGRAM_USER_ID", "7")
     monkeypatch.setenv("NORNS_API_KEY", "k")
     # No machines, sources or directives, and the unwritten soul: the code's share alone.
-    prompt = manager_prompt(load_config(), DirectiveStore(tmp_path / "d.json"))
+    prompt = manager_prompt(load_config(), DirectiveStore(Database.at(tmp_path)))
     assert len(prompt) <= BUDGET, f"the manager's prompt is {len(prompt)} characters; the budget is {BUDGET}"
 

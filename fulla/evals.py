@@ -311,6 +311,7 @@ def tool_list(case: Case, messages: list[dict] | None = None) -> list[dict]:
 
 
 def system_prompt(case: Case, config, workdir: Path) -> str:
+    from fulla.db import Database
     from fulla.directives import DirectiveStore
     from fulla.hosts import Host, HostStore
     from fulla.soul import Soul
@@ -318,7 +319,7 @@ def system_prompt(case: Case, config, workdir: Path) -> str:
 
     if case.agent == "social":
         return social_prompt(config)
-    directives = DirectiveStore(workdir / "directives.json")
+    directives = DirectiveStore(Database.at(workdir))
     for d in case.directives:
         directives.add(d)
     hosts = HostStore(workdir / "hosts.json")

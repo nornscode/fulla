@@ -1,3 +1,4 @@
+from fulla.db import Database
 from fulla.soul import MAX_CHARS, Soul, main
 from fulla.tools import soul as tool_mod
 from fulla.tools.soul import show_soul, write_soul
@@ -73,7 +74,7 @@ def test_soul_is_rendered_into_the_manager_prompt(tmp_path, monkeypatch):
     monkeypatch.setenv("FULLA_TELEGRAM_USER_ID", "7")
     monkeypatch.setenv("NORNS_API_KEY", "k")
     config = load_config()
-    directives = DirectiveStore(tmp_path / "d.json")
+    directives = DirectiveStore(Database.at(tmp_path))
     soul = Soul(tmp_path / "soul.md")
 
     # Unwritten: the default voice and the instruction to ask, under its heading.
@@ -118,5 +119,5 @@ def test_manager_prompt_says_attachments_are_unseen(tmp_path, monkeypatch):
     monkeypatch.setenv("FULLA_TELEGRAM_BOT_TOKEN", "t")
     monkeypatch.setenv("FULLA_TELEGRAM_USER_ID", "7")
     monkeypatch.setenv("NORNS_API_KEY", "k")
-    prompt = manager_prompt(load_config(), DirectiveStore(tmp_path / "d.json"))
+    prompt = manager_prompt(load_config(), DirectiveStore(Database.at(tmp_path)))
     assert "You cannot see photos" in prompt and "never offer to look at one" in prompt
