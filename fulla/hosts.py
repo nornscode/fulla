@@ -48,7 +48,7 @@ class NameTaken(ValueError):
 
 
 class Unreachable(Exception):
-    """Fulla did not answer: the app asleep, the network down. Worth a retry."""
+    """Fulla did not answer: the app restarting, the network down. Worth a retry."""
 
 
 @dataclass
@@ -250,20 +250,20 @@ def _announce(url: str, api_key: str, *, name: str, sessions: list[str], worker_
 
 
 RETRY_TAKEN = 3600.0  # seconds between tries while the name is another machine's
-RETRY_UNREACHABLE = (10.0, 30.0, 60.0, 120.0)  # a Fly app asleep wakes on the first try and answers the next
+RETRY_UNREACHABLE = (10.0, 30.0, 60.0, 120.0)  # long enough to outlast a deploy
 
 
 def announce_until_named(url: str, api_key: str, *, sleep=time.sleep, wait: float = RETRY_TAKEN,
                          backoff: tuple[float, ...] = RETRY_UNREACHABLE, **kw) -> bool:
     """Announce, and while the name is another machine's, wait and try again
     rather than exit: launchd and systemd restart an exited worker every ten
-    seconds, each try wakes the Fly app, and nobody is the wiser. The owner is
+    seconds, each try is a request to the Fly app, and nobody is the wiser. The owner is
     told in chat by Fulla's side (main.on_host); here the log says why the
     worker sits idle. Serving tools meanwhile would be the coin toss, so the
     caller joins Norns only once this returns.
 
-    When Fulla does not answer at all (the Fly app asleep: the first request
-    wakes it and times out), try again a few times with a growing pause, then
+    When Fulla does not answer at all (the Fly app mid-deploy, the network
+    down), try again a few times with a growing pause, then
     give up for this start: the machine serves its tools either way, and the
     next start announces again."""
     tries = iter(backoff)

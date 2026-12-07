@@ -26,7 +26,7 @@ scheduled. A manager run on some other conversation key (an API call, a
 test) is not relayed. A reply that is one emoji the messenger allows becomes
 a reaction on the owner's message instead. On a cold start `reconcile` asks
 Norns for runs still parked on a question, in case a delivery was missed
-while we were asleep.
+while we were down (a deploy, a crash).
 
 Unattended: the reader and Fulla's follow-ups run with nobody to ask, and
 the reader's caller is the manager, blocked until it returns. Norns offers

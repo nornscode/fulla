@@ -1,5 +1,5 @@
-"""Verify Norns's signed POSTs: serverless-worker wakes and run webhooks share
-the Stripe scheme, `t=<unix>,v1=<hex hmac-sha256 over "<t>.<body>">`."""
+"""Verify Norns's signed POSTs: run webhooks (and the machines' and Signal
+forwarder's POSTs, signed the same way) use the Stripe scheme, `t=<unix>,v1=<hex hmac-sha256 over "<t>.<body>">`."""
 
 from __future__ import annotations
 

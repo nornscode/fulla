@@ -1,10 +1,12 @@
-# One app, asleep between requests. Norns wakes the worker half with a
-# signed POST to /norns/wake and tells the channel half about run state
-# changes at /norns/events; Telegram POSTs messages to /telegram. Fly starts
-# the machine for a request and stops it a few minutes after the last one
-# closes; a wake stays open while the worker serves.
+# One app, always on: one machine, never stopped for being idle. The worker
+# half stays connected to Norns; Norns tells the channel half about run state
+# changes at /norns/events; Telegram POSTs messages to /telegram, the Signal
+# machine to /signal. A deploy or restart sends SIGINT and the worker drains
+# its tasks in hand (NORNS_SHUTDOWN_TIMEOUT) before kill_timeout runs out.
 app = 'fulla'
 primary_region = 'yyz'
+kill_signal = 'SIGINT'
+kill_timeout = '60s'
 
 [build]
 
@@ -13,8 +15,7 @@ primary_region = 'yyz'
   FULLA_DATA_DIR = '/data'
   NORNS_WORKER_ID = 'fulla'
   PORT = '9000'
-  WAKE_IDLE = '60'
-  WAKE_MAX_LIFETIME = '900'
+  NORNS_SHUTDOWN_TIMEOUT = '50'
 
 [processes]
   app = 'fulla-serve'
@@ -22,9 +23,9 @@ primary_region = 'yyz'
 [http_service]
   internal_port = 9000
   force_https = true
-  auto_stop_machines = 'stop'
+  auto_stop_machines = 'off'
   auto_start_machines = true
-  min_machines_running = 0
+  min_machines_running = 1
   processes = ['app']
 
 [mounts]

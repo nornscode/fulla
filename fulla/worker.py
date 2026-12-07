@@ -1032,8 +1032,8 @@ def build_agents(config: Config, directives: DirectiveStore, hosts: HostStore | 
         name=SOCIAL_AGENT,
         model=mid_model(config),
         system_prompt=social_prompt(config),
-        # Serves every group tool, so each incarnation can answer a group
-        # agent's calls and the declaration lists them; allowed only the
+        # Serves every group tool, so the worker can answer a group
+        # agent's calls and its join lists them; allowed only the
         # social set. The allowlist is the wall, the served set is plumbing.
         tools=group_tools(list(CATALOGUE)),
         allowed_tools=[t.name for t in social_tools],

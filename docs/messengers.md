@@ -12,7 +12,7 @@ Reactions work both ways. On a reminder, 👍 or 👌 is done, 😴 snoozes an h
 
 ## Signal
 
-Fulla can be a Signal contact instead of a Telegram bot: its own number, on a second Fly app, `fulla-signal`, that runs signal-cli all day (the Fulla app sleeps, and signal-cli must stay connected). You need a number that can take one SMS or voice call, kept paid for; most VoIP numbers are refused, a prepaid SIM is not.
+Fulla can be a Signal contact instead of a Telegram bot: its own number, on a second Fly app, `fulla-signal`, that runs signal-cli all day (signal-cli must stay connected, and the Fulla app restarts on every deploy). You need a number that can take one SMS or voice call, kept paid for; most VoIP numbers are refused, a prepaid SIM is not.
 
 ```bash
 cd deploy/signal

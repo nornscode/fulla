@@ -1,21 +1,16 @@
-"""Fulla's worker as a serverless worker: asleep until Norns wakes it.
+"""Fulla's worker: the SDK worker, connected for as long as the process runs,
+with what Fulla adds to each call (`ServingNorns`): what is withheld from
+whom, the per-turn note, the run's context for tools, the coding guard.
 
-Norns POSTs a signed wake (server.py receives it) when a task needs one of
-Fulla's tools and no worker holding them is connected. `Incarnations` is the
-handshake between that request and the worker: the request asks for an
-incarnation and is held open until it ends; `run_incarnations` brings the
-ordinary SDK worker up with the declared worker id, serves until it has been
-idle for a while, drains, and marks the incarnation ended. On Fly the open
-inbound request is what keeps the machine alive; the worker's outbound
-WebSocket does not count. See norns/docs/serverless-workers.md.
+It joins once, at start, when the SDK upserts every agent definition from
+what is on disk then; a reconnect sends only the tools, so a prompt pushed
+over REST since (a soul or directive change, a machine, a group) stays.
 """
 
 from __future__ import annotations
 
 import asyncio
 import logging
-import threading
-import time
 from collections.abc import Callable, Sequence
 
 from norns import Norns
@@ -194,15 +189,13 @@ def declare_agent(url: str, api_key: str, agent) -> None:
     """Create or update one agent definition on the server now, as a join
     would: the SDK's own upsert, on the worker class that has it (the REST
     client does not). The channel and the owner's group tools use this when
-    a group changes between wakes."""
+    a group changes while the worker runs."""
     Norns(url, api_key=api_key)._ensure_agent(agent)
 
 
 class ServingNorns(Norns):
-    """The SDK worker with a pulse: it knows when it last did anything and
-    how many tasks it holds, so the watchdog can tell idle from busy. It also
-    appends the manager's per-turn note and, on a scheduled turn, that turn's
-    instructions (see `with_turn_note`), keeps
+    """The SDK worker as Fulla runs it. It appends the manager's per-turn note
+    and, on a scheduled turn, that turn's instructions (see `with_turn_note`), keeps
     the built-ins in `WITHHELD` from the agents they are withheld from, and,
     with `coding`, holds every Bubbo call the model makes to its scope
     (`coding.CodingGuard`) before Norns sees it."""
@@ -214,26 +207,6 @@ class ServingNorns(Norns):
         self.owner = owner  # their name, for a scheduled turn's instructions
         self.coding = coding
         self._agent_names: dict[int, str] | None = None  # agent id -> name, for what is withheld
-        self.last_activity = time.monotonic()
-        self.in_flight = 0
-        self._pulse = threading.Lock()
-
-    def _begin(self):
-        with self._pulse:
-            self.in_flight += 1
-            self.last_activity = time.monotonic()
-
-    def _end(self):
-        with self._pulse:
-            self.in_flight -= 1
-            self.last_activity = time.monotonic()
-
-    async def _run_llm_task(self, ws, payload):
-        self._begin()
-        try:
-            return await super()._run_llm_task(ws, payload)
-        finally:
-            self._end()
 
     async def _handle_llm_task(self, task):
         name = await self._agent_name(task)
@@ -246,7 +219,7 @@ class ServingNorns(Norns):
 
     async def _agent_name(self, task: dict) -> str | None:
         """The name of the agent this call is for. Core puts the agent's id
-        on every LLM task; the names are resolved once per incarnation, after
+        on every LLM task; the names are resolved once, after
         join has upserted the definitions, and again for an id not seen yet
         (a group allowed since). Until that lookup works, the name is unknown:
         nothing is withheld, the channel's unstick is the guard, and the
@@ -267,7 +240,7 @@ class ServingNorns(Norns):
         return NornsApi(self.url, self.api_key).list_agents()
 
     def _is_manager(self, agent_id: int) -> bool:
-        """Whether an agent id is the manager's, resolved once per incarnation
+        """Whether an agent id is the manager's, resolved once
         from the server, so a tool can tell the owner's own calls from a
         group's (runctx.current_is_manager). Unknown means no."""
         if getattr(self, "_manager_id", None) is None:
@@ -279,7 +252,6 @@ class ServingNorns(Norns):
         return self._manager_id is not None and agent_id == self._manager_id
 
     async def _run_tool_task(self, ws, payload, tools_by_name):
-        self._begin()
         # The task names its run and its agent; a tool that must know where it
         # was called from (runctx.current_run_id, current_is_manager) reads
         # them from the context the SDK's handler thread inherits.
@@ -291,77 +263,3 @@ class ServingNorns(Norns):
         finally:
             reset_current_agent(atoken)
             reset_current_run(token)
-            self._end()
-
-    def idle_for(self) -> float:
-        with self._pulse:
-            return 0.0 if self.in_flight else time.monotonic() - self.last_activity
-
-
-class Incarnations:
-    """One worker at a time. A wake either starts an incarnation or finds one
-    running; either way the request is held until that incarnation ends."""
-
-    def __init__(self):
-        self.requested = threading.Event()
-        self.ended = threading.Condition()
-        self.generation = 0
-        self.awake = False
-
-    def wait_for_end_of_current(self):
-        with self.ended:
-            gen = self.generation
-            self.requested.set()
-            while self.generation == gen:
-                self.ended.wait()
-
-    def finish(self):
-        self.requested.clear()
-        with self.ended:
-            self.generation += 1
-            self.ended.notify_all()
-
-
-def watchdog(norns: ServingNorns, started: float, idle: float, max_lifetime: float, stop: threading.Event):
-    while not stop.wait(2):
-        if norns.idle_for() >= idle:
-            log.info("idle for %.0fs; draining", idle)
-            norns.shutdown()
-            return
-        if time.monotonic() - started >= max_lifetime:
-            log.info("up for %.0fs; draining", max_lifetime)
-            norns.shutdown()
-            return
-
-
-def run_incarnations(incarnations: Incarnations, *, url: str, api_key: str, agents: Callable[[], list],
-                     worker_id: str, idle: float, max_lifetime: float,
-                     hosts: Callable[[], list[str]] = list, coding: CodingGuard | None = None,
-                     owner: str = "the owner") -> None:
-    """Block forever, bringing a worker up for each requested incarnation.
-
-    `agents` builds the definitions, and is called afresh for each incarnation:
-    the SDK upserts every definition on join, so a list built once at process
-    start would put the prompt as it was then back on the server, undoing a
-    soul or directive change pushed over REST in the meantime."""
-    log.info("asleep as %s (idle %.0fs, max %.0fs)", worker_id, idle, max_lifetime)
-    while True:
-        incarnations.requested.wait()
-        incarnations.awake = True
-        norns = ServingNorns(url, api_key=api_key, hosts=hosts, coding=coding, owner=owner)
-        stop = threading.Event()
-        threading.Thread(
-            target=watchdog, args=(norns, time.monotonic(), idle, max_lifetime, stop), daemon=True
-        ).start()
-        log.info("worker up")
-        try:
-            # Blocks until drained. A long shutdown timeout so a task in
-            # flight when the cap lands still gets to report its result.
-            norns.run(agents(), worker_id=worker_id, shutdown_timeout=120)
-        except Exception:
-            log.exception("worker loop failed")
-        finally:
-            stop.set()
-            incarnations.awake = False
-            incarnations.finish()
-        log.info("worker stopped; asleep again")

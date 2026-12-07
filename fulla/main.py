@@ -1,9 +1,9 @@
 """Entrypoints.
 
-  fulla-serve   production: one process, one port, asleep between requests.
-                The worker incarnation loop runs in the main thread; the HTTP
-                server (wake, Telegram, Signal, SMS, run events) in the
-                background. Telegram's and Twilio's webhooks are set at
+  fulla-serve   production: one process, one port, always on. The SDK
+                worker runs in the main thread, connected to Norns the whole
+                time; the HTTP server (Telegram, Signal, SMS, run events,
+                machines) in the background. Telegram's and Twilio's webhooks are set at
                 startup; on Signal, the forwarder beside signal-cli POSTs to
                 /signal.
   fulla         local dev: the SDK worker runs all the time in the main
@@ -18,12 +18,12 @@ Every messenger with credentials in config is on; `channel.primary`
 
 Environment beyond config.yaml:
   NORNS_WEBHOOK_SECRET   from fulla-register-channel (required)
-  NORNS_WAKE_SECRET      from fulla-register (fulla-serve only)
   FULLA_PUBLIC_URL       this app's public base URL; defaults to
                          https://$FLY_APP_NAME.fly.dev on Fly
   PORT                   HTTP port (default 9000)
-  NORNS_WORKER_ID        declared worker id (default fulla)
-  WAKE_IDLE, WAKE_MAX_LIFETIME   seconds (default 60, 900)
+  NORNS_WORKER_ID        the worker's id in Norns (default fulla)
+  NORNS_SHUTDOWN_TIMEOUT seconds a stop waits for tasks in hand (default 50;
+                         fly.toml's kill_timeout must be longer)
 """
 
 # tools.init leaves imessage_allow unannotated (its default, `dict`, types it), so
@@ -60,7 +60,7 @@ from fulla.sms import Sms
 from fulla.soul import Soul
 from fulla.telegram import Telegram
 from fulla.tools import group_reminders, mac_queue, reminders
-from fulla.wake import Incarnations, declare_agent, run_incarnations
+from fulla.wake import ServingNorns, declare_agent
 from fulla.worker import build_agents, group_agents, manager_prompt
 from norns_app.github_app import GitHubApp
 
@@ -216,7 +216,6 @@ def serve_main():
     norns_secret = _secret("NORNS_WEBHOOK_SECRET")
     tg_secret = telegram_secret_token(norns_secret)
     telegram, signal, texts = transports.get("telegram"), transports.get("signal"), transports.get("sms")
-    incarnations = Incarnations()
     public = _public_url()
 
     server = serve(
@@ -224,8 +223,6 @@ def serve_main():
         port=int(os.environ.get("PORT", "9000")),
         telegram_secret=tg_secret if telegram else "",
         norns_secret=norns_secret,
-        wake_secret=_secret("NORNS_WAKE_SECRET"),
-        incarnations=incarnations,
         worker_id=os.environ.get("NORNS_WORKER_ID", "fulla"),
         host_secret=config.norns.api_key,
         on_host=on_host,
@@ -256,28 +253,24 @@ def serve_main():
     _reconcile(channel)
     logger.info("serving on :%d", server.server_port)
 
-    try:
-        run_incarnations(
-            incarnations,
-            url=config.norns.runtime_url,
-            api_key=config.norns.api_key,
-            agents=agents,
-            worker_id=os.environ.get("NORNS_WORKER_ID", "fulla"),
-            idle=float(os.environ.get("WAKE_IDLE", "60")),
-            max_lifetime=float(os.environ.get("WAKE_MAX_LIFETIME", "900")),
-            hosts=hosts.names,
-            owner=config.fulla.owner_name,
-            coding=coding,
-        )
-    except KeyboardInterrupt:
-        # Fly autostop sends SIGINT to an idle machine. Nothing to drain.
-        logger.info("stopped while asleep")
+    _run_worker(config, agents, hosts, coding, worker_id=os.environ.get("NORNS_WORKER_ID", "fulla"))
+
+
+def _run_worker(config: Config, agents, hosts: HostStore, coding, worker_id: str | None = None) -> None:
+    """The SDK worker, until told to stop. It upserts the agent definitions
+    once, here, and reconnects on its own when the connection drops. On
+    SIGINT or SIGTERM (a deploy, a restart) it drains: no new work, the
+    tasks in hand finished and reported, then it returns. Without a
+    `worker_id` the SDK takes NORNS_WORKER_ID or makes one up, so a local
+    run never answers to production's."""
+    ServingNorns(config.norns.runtime_url, api_key=config.norns.api_key, hosts=hosts.names,
+                 coding=coding, owner=config.fulla.owner_name).run(
+        agents(), worker_id=worker_id,
+        shutdown_timeout=float(os.environ.get("NORNS_SHUTDOWN_TIMEOUT", "50")))
 
 
 def main():
-    """Local development: worker always on, the messenger polled."""
-    from fulla.wake import ServingNorns
-
+    """Local development: the messengers polled."""
     config = load_config()
     transports, channel, _directives, hosts, _soul, on_host, agents, coding, location = _setup(config)
     norns_secret = _secret("NORNS_WEBHOOK_SECRET")
@@ -303,8 +296,7 @@ def main():
     logger.info("Fulla is up: polling %s, run events on :%d", ", ".join(transports), server.server_port)
 
     try:
-        ServingNorns(config.norns.runtime_url, api_key=config.norns.api_key, hosts=hosts.names,
-                     coding=coding, owner=config.fulla.owner_name).run(agents())
+        _run_worker(config, agents, hosts, coding)
     finally:
         stop.set()
 
