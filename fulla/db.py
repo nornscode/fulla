@@ -138,7 +138,7 @@ class Database:
     def _import_legacy(self, data_dir: Path) -> None:
         jobs: list[tuple[Path, Callable[[sqlite3.Connection, Any], None]]] = []
         for name, table in LEGACY_TABLES.items():
-            jobs.append((data_dir / name, lambda c, raw, t=table: [insert_row(c, t, r) for r in raw]))
+            jobs.append((data_dir / name, lambda c, raw, t=table: _import_rows(c, t, raw)))
         for name, kind in LEGACY_RUNS.items():
             jobs.append((data_dir / name, lambda c, raw, k=kind: _import_runs(c, k, "", raw)))
         groups = data_dir / "groups"
@@ -146,9 +146,8 @@ class Database:
             for d in sorted(p for p in groups.iterdir() if p.is_dir()):
                 jobs.append((d / "reminders.json",
                              lambda c, raw, g=d.name: _import_runs(c, "group_reminder", g, raw)))
-                jobs.append((d / "facts.json", lambda c, raw, g=d.name: [
-                    c.execute("INSERT INTO group_facts (group_id, text, at) VALUES (?, ?, ?)",
-                              (g, f["text"], f["at"])) for f in raw]))
+                jobs.append((d / "facts.json", lambda c, raw, g=d.name: _import_rows(
+                    c, "group_facts", [{"group_id": g, "text": f["text"], "at": f["at"]} for f in raw])))
         for path, load in jobs:
             if not path.exists():
                 continue
@@ -164,6 +163,11 @@ class Database:
                     c.execute("INSERT INTO imported (file, at) VALUES (?, ?)", (key, _now()))
                     logger.info("imported %s into %s", key, self.path.name)
             path.rename(path.with_name(path.name + ".imported"))
+
+
+def _import_rows(c: sqlite3.Connection, table: str, raw: list[dict]) -> None:
+    for fields in raw:
+        insert_row(c, table, fields)
 
 
 def _import_runs(c: sqlite3.Connection, kind: str, scope: str, raw: dict) -> None:
