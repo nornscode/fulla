@@ -100,6 +100,24 @@ class HostConfig:
 
 
 @dataclass
+class PublicConfig:
+    """The owner's public Fulla (fulla-public): strangers on the owner's site,
+    through the norns-chat gateway. Off unless `enabled`."""
+
+    enabled: bool = False
+    site_url: str = ""  # the owner's site; the only place read_post may read, and where list_posts looks
+    profile: str = ""  # the public page about the owner, markdown; a path, data_dir/public.md when empty
+    calcom_api_key: str = ""  # Cal.com, for free slots and meeting requests; empty turns meetings off
+    calcom_event_type_id: int = 0  # the event type visitors book; set it to require confirmation
+    notes_per_day: int = 10  # notes strangers may leave the owner, all together, per day
+    notes_per_visitor: int = 2  # per visitor conversation
+
+    @property
+    def meetings(self) -> bool:
+        return bool(self.calcom_api_key and self.calcom_event_type_id)
+
+
+@dataclass
 class Config:
     telegram: TelegramConfig
     norns: NornsConfig
@@ -109,6 +127,7 @@ class Config:
     channel: ChannelConfig = field(default_factory=lambda: ChannelConfig(primary="telegram"))
     signal: SignalConfig = field(default_factory=lambda: SignalConfig(api_url="", number="", owner=""))
     sms: SmsConfig = field(default_factory=lambda: SmsConfig(account_sid="", auth_token="", number="", owner=""))
+    public: PublicConfig = field(default_factory=PublicConfig)
 
     @property
     def owners(self) -> dict[str, int | str]:
@@ -210,6 +229,7 @@ def load_config(path: str | Path = "config.yaml") -> Config:
     tg, nr, fu = data.get("telegram") or {}, data["norns"], data["fulla"]
     mc, ho = data.get("mac") or {}, data.get("host") or {}
     ch, sg, sm = data.get("channel") or {}, data.get("signal") or {}, data.get("sms") or {}
+    pu = data.get("public") or {}
 
     primary = (ch.get("primary") or ch.get("kind") or "telegram").strip().lower()
     if primary not in ("telegram", "signal", "sms"):
@@ -262,5 +282,14 @@ def load_config(path: str | Path = "config.yaml") -> Config:
             auth_token=(sm.get("auth_token") or "").strip(),
             number=(sm.get("number") or "").strip(),
             owner=(sm.get("owner") or "").strip(),
+        ),
+        public=PublicConfig(
+            enabled=_switch(pu.get("enabled")),
+            site_url=str(pu.get("site_url") or "").strip().rstrip("/"),
+            profile=str(pu.get("profile") or "").strip(),
+            calcom_api_key=str(pu.get("calcom_api_key") or "").strip(),
+            calcom_event_type_id=int(pu.get("calcom_event_type_id") or 0),
+            notes_per_day=int(pu.get("notes_per_day") or 10),
+            notes_per_visitor=int(pu.get("notes_per_visitor") or 2),
         ),
     )

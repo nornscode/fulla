@@ -17,6 +17,7 @@ from fulla.tools import location as location_mod
 from fulla.tools import machines as machines_mod
 from fulla.tools import messages as messages_mod
 from fulla.tools import people as people_mod
+from fulla.tools import public as public_mod
 from fulla.tools import runs as runs_mod
 from fulla.tools import schedule as schedule_mod
 from fulla.tools import soul as soul_mod
@@ -61,6 +62,14 @@ from fulla.tools.mac_queue import drop_mac_task, list_mac_queue, queue_for_mac
 from fulla.tools.machines import describe_machine, forget_machine, list_machines
 from fulla.tools.messages import send_message
 from fulla.tools.people import allow_group, allow_person, drop_group, drop_person, list_people
+from fulla.tools.public import (
+    find_times,
+    leave_note,
+    list_posts,
+    read_post,
+    request_meeting,
+    settle_meeting,
+)
 from fulla.tools.reminders import drop_reminder, list_reminders, schedule_reminder
 from fulla.tools.runs import norns_run
 from fulla.tools.schedule import drop_trigger, list_triggers, set_trigger
@@ -133,6 +142,14 @@ GROUP_TOOL_SETS: dict[str, list] = {
     "coding": [schedule_group_followup],
 }
 group_reminder_tools = [now]
+# The owner's public Fulla, for strangers on their site (public.py). Nothing
+# of the owner's: their own site, a note to them, and a meeting request they
+# decide. Adding a tool here is a decision about what anyone on the internet
+# can reach.
+public_tools = [now, list_posts, read_post, leave_note]
+public_meeting_tools = [find_times, request_meeting]
+# A meeting request's own run: ask the owner, then carry out their answer.
+meeting_tools = [now, settle_meeting]
 all_tools = manager_tools
 
 
@@ -149,7 +166,7 @@ def group_tools(enabled: list[str]) -> list:
 
 def init(*, client, store, calendars, directives, feedback, gaps, soul, push_prompt, config,
          people=None, propose=None, imessage_allow=dict, groups=None, push_groups=None, api=None,
-         hosts=None, say=None, location=None, pins=None):
+         hosts=None, say=None, location=None, pins=None, tell=None, calcom=None):
     clock.init(timezone=config.fulla.timezone)
     messages_mod.init(say=say)
     location_mod.init(store=location)
@@ -178,5 +195,11 @@ def init(*, client, store, calendars, directives, feedback, gaps, soul, push_pro
     if people is not None and groups is not None:
         groups_mod.init(store=groups, people=people, push=push_groups, owner_name=config.fulla.owner_name)
     imessage_mod.init(propose=propose, allow=imessage_allow)  # pyright: ignore[reportArgumentType]
+    if config.public.enabled:
+        public_mod.init(client=client, data_dir=config.fulla.data_dir, tell=tell or (lambda _text: None),
+                        site_url=config.public.site_url, timezone=config.fulla.timezone,
+                        owner=config.fulla.owner_name, calcom=calcom,
+                        notes_per_day=config.public.notes_per_day,
+                        notes_per_visitor=config.public.notes_per_visitor)
     schedule_mod.init(api=api, conversation_key=config.conversation_key, tz=config.fulla.timezone,
                       pins=pins)

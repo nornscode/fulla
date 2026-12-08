@@ -8,6 +8,7 @@ Fulla is a private assistant you talk to over Telegram, Signal, or SMS. It remem
 - Ask Fulla to look something up. It uses a separate agent that can search and read web pages. [Web access](docs/using.md#the-web)
 - Connect your Mac to use Things, Apple Reminders, and Shortcuts, or to send iMessages you approve. You can also give Fulla access to tmux, a shell, and files on machines you choose. [Mac setup](docs/mac.md) · [Other machines](docs/machines.md)
 - Let Fulla know where you are, from your phone's OwnTracks app or a location you share in Telegram. [Your location](docs/location.md)
+- Put a public Fulla on your website: visitors ask about you, leave you a note, or request a meeting that you accept or decline from chat. It has none of your private data. [Your public Fulla](docs/public.md)
 - Let friends and groups talk to Fulla in separate chats without giving them access to your personal data. You choose which groups get GitHub, Linear, or coding tools. [Friends and groups](docs/friends-and-groups.md)
 
 ## Run locally

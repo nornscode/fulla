@@ -1463,3 +1463,33 @@ def test_tell_owner_posts_a_plain_line_at_the_primary_address(tmp_path):
     ch.tell_owner("A machine calling itself box is trying to join, but that name belongs to another machine I know.")
     assert tg.sent == [("A machine calling itself box is trying to join, but that name belongs to another machine I know.", None)]
     assert list(ch.state.texts.values()) == [tg.sent[0][0]]  # remembered, so a reaction to it has its text
+
+
+MEETING, PUBLIC = 21, 22
+
+
+def make_public(tmp_path, known=(77,)):
+    client = FakeClient(agents=[Agent(id=MEETING, name="fulla-meeting"), Agent(id=PUBLIC, name="fulla-public")])
+    tg = FakeTelegram()
+    ch = Channel({"telegram": tg}, client, ChannelState(tmp_path / "channel.json"),
+                 owners={"telegram": 7}, primary="telegram", conversation_key="telegram:7",
+                 typing_interval=0, meeting_agent="fulla-meeting", meeting_known=lambda run_id: run_id in known)
+    return ch, tg, client
+
+
+def test_a_meeting_request_asks_the_owner_with_accept_and_decline(tmp_path):
+    ch, tg, client = make_public(tmp_path)
+    ch.handle_event(event("run.waiting", 77, agent_id=MEETING, conversation_id=None,
+                          question="Meeting request from Sam?", tool_call_id="tc1"))
+    assert tg.sent == [("Meeting request from Sam?", [[("Accept", "a:77:accept"), ("Decline", "a:77:decline")]])]
+    ch.handle(Inbound(kind="callback", user_id=7, chat_id=7, message_id=mids(ch)[0], callback_id="cb",
+                      data="a:77:accept"))
+    assert client.replies == [(77, "accept")]
+
+
+def test_meeting_runs_fulla_did_not_start_and_the_public_agents_runs_are_not_relayed(tmp_path):
+    ch, tg, _ = make_public(tmp_path)
+    ch.handle_event(event("run.waiting", 78, agent_id=MEETING, conversation_id=None, question="?",
+                          tool_call_id="tc"))
+    ch.handle_event(event("run.completed", 79, agent_id=PUBLIC, conversation_id=None, output="Hi stranger"))
+    assert tg.sent == []
