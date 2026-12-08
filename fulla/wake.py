@@ -28,6 +28,7 @@ from fulla.runctx import (
 from fulla.schedule import MARKER, TURNS
 from fulla.tools.followups import FOLLOWUP_AGENT, WATCH_AGENT
 from fulla.tools.group_reminders import GROUP_REMINDER_AGENT
+from fulla.tools.public import MEETING_AGENT, PUBLIC_AGENT
 from fulla.tools.web import READER_AGENT
 from fulla.worker import MANAGER_AGENT, SOCIAL_AGENT, scheduled_playbook, turn_note, turn_offers
 
@@ -46,6 +47,11 @@ WITHHELD = {
     # and a manager parked on `wait` refuses every owner message as busy.
     MANAGER_AGENT: frozenset({"wait"}),
     READER_AGENT: frozenset({"ask_human", "wait", "launch_agent", "list_agents"}),
+    # The public Fulla asks the visitor in its reply; the gateway shows no
+    # questions, and a sleeping run would hold the visitor's chat busy.
+    PUBLIC_AGENT: frozenset({"ask_human", "wait", "launch_agent", "list_agents"}),
+    # A meeting run asks the owner, once, and nothing else.
+    MEETING_AGENT: frozenset({"wait", "launch_agent", "list_agents"}),
     FOLLOWUP_AGENT: frozenset({"ask_human", "launch_agent", "list_agents"}),
     WATCH_AGENT: frozenset({"ask_human", "launch_agent", "list_agents"}),
     SOCIAL_AGENT: frozenset({"ask_human", "wait", "list_agents"}),
