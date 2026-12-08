@@ -14,7 +14,8 @@ confirmation moves pending -> approved -> claimed -> done, and each step is
 taken once, under the channel's lock, and saved before anything acts on it.
 
 A kind says how to show a payload, how to apply an owner's edit, and what
-approving it does (`ConfirmKind`). Approving may start a Norns run whose
+approving it does (`ConfirmKind`); a kind with no `approve` is a draft only,
+shown with Edit and Cancel and nothing that acts. Approving may start a Norns run whose
 outcome is written back onto the card, or finish at once with a note.
 
 When the action runs on another machine (the Mac sends iMessages), that
@@ -82,7 +83,9 @@ class Approval:
 class ConfirmKind:
     name: str
     render: Callable[[dict], str]  # the card's text; shown verbatim, no Markdown
-    approve: Callable[[Confirmation], Approval]  # called once, after the approval is saved
+    # Called once, after the approval is saved. None: a draft only, with no
+    # approve button and nothing a tap or a reply can start.
+    approve: Callable[[Confirmation], Approval] | None = None
     revise: Callable[[dict, str], dict] | None = None  # the owner's edit applied; None: no Edit button
     claimable: bool = False  # another machine claims the approved payload with `claim`
     approve_label: str = "Send"  # the approve button's text, and the word a reply says instead

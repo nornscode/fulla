@@ -1825,8 +1825,9 @@ class Channel:
     def _confirm_buttons(self, conf: Confirmation) -> list[list[tuple[str, str]]]:
         base = f"k:{conf.id}:{conf.digest[:confirm.DIGEST_SHOWN]}"
         if conf.status == confirm.PENDING:
-            row = [(self.confirm_kinds[conf.kind].approve_label, f"{base}:send")]
-            if self.confirm_kinds[conf.kind].revise is not None:
+            k = self.confirm_kinds[conf.kind]
+            row = [(k.approve_label, f"{base}:send")] if k.approve is not None else []
+            if k.revise is not None:
                 row.append(("Edit", f"{base}:edit"))
             return [row + [("Cancel", f"{base}:cancel")]]
         if conf.status in (confirm.EDITING, confirm.APPROVED):
@@ -1875,6 +1876,11 @@ class Channel:
                 self._ack(callback_id, "That draft has changed; use the newest card.", address)
                 return
             if action == "send":
+                approve = self.confirm_kinds[conf.kind].approve
+                if approve is None:
+                    # A draft only: there is nothing to start, whatever the button says.
+                    self._ack(callback_id, "That one is a draft only; Fulla cannot send it.", address)
+                    return
                 if conf.status != confirm.PENDING:
                     self._ack(callback_id, NOT_OURS[conf.status], address)
                     return
@@ -1882,7 +1888,7 @@ class Channel:
                 self._put_confirm(conf)
                 self.state.save()
                 try:
-                    approval = self.confirm_kinds[conf.kind].approve(conf)
+                    approval = approve(conf)
                 except Exception as e:
                     # Nothing was started, so the owner may try again.
                     logger.exception(f"approving {conf.id} failed")
@@ -2114,4 +2120,4 @@ class Channel:
         self.state.confirms[conf.id] = conf.to_dict()
 
 
-_NO_KIND = ConfirmKind(name="", render=str, approve=lambda c: None)  # pyright: ignore[reportArgumentType]
+_NO_KIND = ConfirmKind(name="", render=str)

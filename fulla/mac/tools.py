@@ -351,7 +351,7 @@ SELECT COALESCE(r.ZFIRSTNAME, ''), COALESCE(r.ZLASTNAME, ''),
 FROM ZABCDEMAILADDRESS e JOIN ZABCDRECORD r ON r.Z_PK = e.ZOWNER;
 """
 
-_contacts_cache: tuple[datetime, dict[str, str]] | None = None
+_contacts_cache: tuple[datetime, list[tuple[str, str]], str] | None = None
 
 
 def _handle_key(handle: str) -> str:
@@ -372,28 +372,64 @@ def _contacts_dbs() -> list[Path]:
     return [db for db in found if db.is_file()]
 
 
+def _contact_rows() -> tuple[list[tuple[str, str]], str]:
+    """Every (name, handle) in the Contacts store, in store order, kept ten
+    minutes, and the reason a store could not be read ("" when all could)."""
+    global _contacts_cache
+    now = datetime.now()
+    if _contacts_cache is None or now - _contacts_cache[0] > CONTACTS_TTL:
+        found: list[tuple[str, str]] = []
+        error = ""
+        for db in _contacts_dbs():
+            rows = _query_db(db, _CONTACTS_SQL)
+            if isinstance(rows, str):
+                error = rows.replace(f"read {db.name}", "read Contacts")
+                continue
+            for r in rows:
+                name = " ".join(w for w in (r["first"], r["last"]) if w).strip() or r["org"].strip()
+                if name and r["handle"].strip():
+                    found.append((name, r["handle"].strip()))
+        _contacts_cache = (now, found, error)
+    return list(_contacts_cache[1]), _contacts_cache[2]
+
+
 def contact_names() -> dict[str, str]:
     """Handle key -> name. The allow list's names first, then every contact
     with a number or address, read from the Contacts store and kept ten minutes.
     A store that cannot be read contributes nothing; the allow list still does."""
-    global _contacts_cache
-    now = datetime.now()
-    if _contacts_cache is None or now - _contacts_cache[0] > CONTACTS_TTL:
-        names: dict[str, str] = {}
-        for db in _contacts_dbs():
-            rows = _query_db(db, _CONTACTS_SQL)
-            if isinstance(rows, str):
-                continue
-            for r in rows:
-                name = " ".join(w for w in (r["first"], r["last"]) if w).strip() or r["org"].strip()
-                key = _handle_key(r["handle"])
-                if name and key and key not in names:
-                    names[key] = name
-        _contacts_cache = (now, names)
-    names = dict(_contacts_cache[1])
+    names: dict[str, str] = {}
+    for name, handle in _contact_rows()[0]:
+        key = _handle_key(handle)
+        if key and key not in names:
+            names[key] = name
     for name, handle in (_cfg.imessage_allow if _cfg else {}).items():
         names[_handle_key(handle)] = name
     return names
+
+
+@tool
+def mac_contacts_find(name: str) -> str:
+    """Look someone up in the owner's Contacts on the Mac: each contact whose name contains
+    `name` (any case), with their phone numbers and email addresses. For addressing a draft
+    with `draft_imessage`; finding someone here never makes them someone Fulla can send to."""
+    wanted = name.strip().lower()
+    if not wanted:
+        return "Refused: give a name to look up."
+    if not _contacts_dbs():
+        return "No Contacts store on this Mac."
+    rows, error = _contact_rows()
+    if not rows and error:
+        return error
+    found: dict[str, list[str]] = {}
+    for n, handle in rows:
+        if wanted in n.lower() and handle not in found.setdefault(n, []):
+            found[n].append(handle)
+    if not found:
+        return f"No one in Contacts matches {name.strip()}."
+    lines = [f"{n}: {', '.join(hs)}" for n, hs in list(found.items())[:20]]
+    if len(found) > 20:
+        lines.append(f"…and {len(found) - 20} more; give more of the name.")
+    return "\n".join(lines)
 
 
 def _handles_named(contact: str, names: dict[str, str]) -> list[str]:
@@ -905,7 +941,7 @@ mac_exec, mac_read_file, mac_write_file, mac_edit_file, mac_grep, mac_glob = she
 mac_tools = [
     mac_things_add, mac_things_list, mac_things_complete,
     mac_reminders_create, mac_reminders_list,
-    mac_imessage_deliver, mac_imessage_recent, mac_imessage_unanswered,
+    mac_imessage_deliver, mac_imessage_recent, mac_imessage_unanswered, mac_contacts_find,
     mac_home_list, mac_home_run,
     mac_notify, mac_window, mac_applescript,
     mac_tmux_list, mac_tmux_read, mac_tmux_send, mac_tmux_new, mac_tmux_rename,

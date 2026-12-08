@@ -6,6 +6,12 @@ taps Send on the card. Send starts a `fulla-mac-task` run that calls
 approved payload from Fly and sends exactly that, once. If the Mac is off,
 the run parks on "Waiting for the Mac." like any queued Mac task and goes
 when the Mac reconnects.
+
+A draft to anyone else, someone in the owner's Contacts but not in the Mac's
+FULLA_IMESSAGE_ALLOW, is a draft only (`DRAFT_KIND`): the card has Edit and
+Cancel and no Send, its kind has no approve and is not claimable, so Fly
+never hands it to the Mac, and `mac_imessage_deliver` refuses a handle
+outside the allow list anyway. The owner copies the text and sends it.
 """
 
 from __future__ import annotations
@@ -13,6 +19,7 @@ from __future__ import annotations
 from fulla.confirm import Approval, Confirmation, ConfirmKind
 
 KIND = "imessage"
+DRAFT_KIND = "imessage_draft"
 DELIVER_TOOL = "mac_imessage_deliver"
 RULE = "─" * 16
 
@@ -27,6 +34,20 @@ def render(p: dict) -> str:
         lines.append(f"Why: {p['why']}")
     lines.append("Nothing is sent until you choose Send.")
     return "\n".join(lines)
+
+
+def render_draft(p: dict) -> str:
+    to = f"{p['name']} ({p['handle']})" if p.get("handle") else p["name"]
+    lines = [f"iMessage draft to {to}", RULE, p["text"], RULE]
+    if p.get("why"):
+        lines.append(f"Why: {p['why']}")
+    lines.append("Draft only: Fulla cannot send this. Copy it to send it yourself.")
+    return "\n".join(lines)
+
+
+def draft_kind() -> ConfirmKind:
+    """The draft-only kind: shown and editable, never approved or claimed."""
+    return ConfirmKind(name=DRAFT_KIND, render=render_draft, revise=revise)
 
 
 def revise(p: dict, text: str) -> dict:

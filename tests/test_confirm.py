@@ -216,18 +216,73 @@ def test_a_kind_that_finishes_at_once_is_done_on_approval(tmp_path):
 
 # --- the draft tool ------------------------------------------------------------
 
-def test_draft_imessage_proposes_only_to_allowed_people():
+def test_draft_imessage_has_send_only_for_allowed_people():
     proposed = []
     draft_tool.init(propose=lambda kind, p: proposed.append((kind, p)),
                     allow=lambda: {"Jane": "+16475550100", "Mom": "mom@icloud.com"})
     out = draft_tool.draft_imessage.handler("jane", " hi ", "why not")
     assert out.startswith("Drafted for Jane (+16475550100)") and "Nothing is sent" in out
-    assert proposed == [("imessage", imessage.payload("Jane", "+16475550100", "hi", "why not"))]
-    assert draft_tool.draft_imessage.handler("+1 647 555 0199", "hi").startswith("Refused: +1 647")
+    assert proposed[-1] == ("imessage", imessage.payload("Jane", "+16475550100", "hi", "why not"))
+    # Named otherwise, but the handle is allowed: still Jane's card with Send.
+    draft_tool.draft_imessage.handler("Janet Doe", "hi", handle="+1 (647) 555-0100")
+    assert proposed[-1] == ("imessage", imessage.payload("Jane", "+16475550100", "hi", ""))
     assert draft_tool.draft_imessage.handler("Mom", "  ").startswith("Refused: the message is empty")
-    draft_tool.init(propose=lambda kind, p: proposed.append(p), allow=dict)
-    assert draft_tool.draft_imessage.handler("Jane", "hi").startswith("Refused: no one is allowed")
-    assert len(proposed) == 1
+    assert draft_tool.draft_imessage.handler(" ", "hi").startswith("Refused: say who")
+    assert len(proposed) == 2
+
+
+def test_draft_imessage_to_anyone_else_is_a_draft_only():
+    proposed = []
+    draft_tool.init(propose=lambda kind, p: proposed.append((kind, p)), allow=lambda: {"Jane": "+16475550100"})
+    out = draft_tool.draft_imessage.handler("Benji", "Lunch Friday?", "he asked", handle="(604) 555-0199")
+    assert out.startswith("Drafted for Benji (6045550199) as a draft only") and "cannot send" in out
+    assert proposed[-1] == ("imessage_draft", imessage.payload("Benji", "6045550199", "Lunch Friday?", "he asked"))
+    draft_tool.draft_imessage.handler("+1 647 555 0199", "hi")
+    assert proposed[-1] == ("imessage_draft", imessage.payload("+1 647 555 0199", "+16475550199", "hi", ""))
+    draft_tool.draft_imessage.handler("Grandma", "hi")  # no handle known: drafted by name
+    assert proposed[-1] == ("imessage_draft", imessage.payload("Grandma", "", "hi", ""))
+    # With nobody allowed at all, everything is a draft only.
+    draft_tool.init(propose=lambda kind, p: proposed.append((kind, p)), allow=dict)
+    assert "draft only" in draft_tool.draft_imessage.handler("Jane", "hi")
+    assert proposed[-1][0] == "imessage_draft"
+
+
+BENJI = imessage.payload("Benji", "6045550199", "Lunch Friday?", "he asked")
+
+
+def test_a_draft_only_card_has_no_send_and_nothing_can_send_it(tmp_path):
+    c = Client()
+    ch, tg, client = make(tmp_path, c, kinds=[imessage.kind(c), imessage.draft_kind()])
+    conf = ch.propose("imessage_draft", BENJI)
+    card, buttons = tg.sent[0]
+    assert card.splitlines()[0] == "iMessage draft to Benji (6045550199)"
+    assert "Fulla cannot send this" in card and "choose Send" not in card
+    assert [label for label, _ in buttons[0]] == ["Edit", "Cancel"]
+    # A forged Send tap starts nothing and leaves the card as it was.
+    tap(ch, conf, "send")
+    assert client.messages == [] and ch._get_confirm(conf.id).status == "pending"
+    assert tg.answered[-1] == ("cb", "That one is a draft only; Fulla cannot send it.")
+    # Fly never hands it to a machine, approved or not.
+    with pytest.raises(ClaimRefused, match="no such approval"):
+        ch.claim(conf.id, conf.digest)
+    ch.state.confirms[conf.id]["status"] = "approved"
+    with pytest.raises(ClaimRefused, match="no such approval"):
+        ch.claim(conf.id, conf.digest)
+    ch.state.confirms[conf.id]["status"] = "pending"
+    # The owner can still edit it, and the new card has no Send either.
+    tap(ch, conf, "edit")
+    text(ch, "Lunch Saturday?")
+    assert "Lunch Saturday?" in tg.sent[-1][0]
+    assert [label for label, _ in tg.sent[-1][1][0]] == ["Edit", "Cancel"]
+
+
+def test_a_quoted_send_on_a_draft_only_card_starts_nothing(tmp_path):
+    c = Client()
+    ch, _sig, client = make_signal(tmp_path, client=c, kinds=[imessage.kind(c), imessage.draft_kind()])
+    conf = ch.propose("imessage_draft", BENJI)
+    text(ch, "Send", reply_to=conf.message_id)
+    assert not any(m[0] == "fulla-mac-task" for m in client.messages)
+    assert ch.state.confirms[conf.id]["status"] == "pending"
 
 
 # --- the claim over HTTP ---------------------------------------------------------

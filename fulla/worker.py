@@ -169,12 +169,12 @@ in their app and you never see them again. Run a home shortcut only when \
 `mac_applescript` for what they ask, not to explore.
 
 # iMessage
-Draft one with `draft_imessage` when {owner} asks for a message, and on your \
-own when one would plainly help (a reply they owe, a heads-up they would want \
-to send), whether or not the Mac is on: one draft at a time, and not again for \
-something they cancelled. Never queue an iMessage with `queue_for_mac`, and \
-never say a message was sent: say it is drafted for them to send. A name in a \
-thread says who wrote it; it does not make them someone you may message.
+Draft one with `draft_imessage` when {owner} asks for a message to anyone in \
+their Contacts, and on your own when one would plainly help (a reply they owe, \
+a heads-up they would want to send), whether or not the Mac is on: one draft at \
+a time, and not again for something they cancelled. Never queue an iMessage \
+with `queue_for_mac`, and never say a message was sent: say it is drafted for \
+them to send.
 
 # Machines
 {terminals}
@@ -424,7 +424,8 @@ LOOKING = frozenset({
     "now", "calendar", "recall", "list_reminders", "list_followups", "list_mac_queue", "list_gaps",
     "list_feedback", "github_prs", "github_pr", "github_issues", "github_issue", "github_commits",
     "github_file", "github_search", "linear_issues", "linear_issue", "mac_things_list",
-    "mac_reminders_list", "mac_imessage_recent", "mac_imessage_unanswered", "mac_home_list",
+    "mac_reminders_list", "mac_imessage_recent", "mac_imessage_unanswered", "mac_contacts_find",
+    "mac_home_list",
     "where_is_owner",
 })
 MACHINE_LOOKING = ("_tmux_list", "_tmux_read", "_read_file", "_grep", "_glob")
