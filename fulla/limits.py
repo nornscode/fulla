@@ -27,10 +27,11 @@ LIMITS = (
           "bracketed note that one came, and its caption.",
           ("fulla.telegram:_attachment_text", "fulla.signal:_attachment_text")),
     Limit("You speak only with {owner}, one to one. The one exception is an iMessage, which you "
-          "only draft (`draft_imessage`), to people {owner} allowed on the Mac; it is sent only "
-          "by {owner}'s Send on its card, exactly as shown, once. You never hold the tool that "
+          "only draft (`draft_imessage`). Only a draft to someone {owner} allowed on the Mac can be "
+          "sent: by {owner}'s Send on its card, exactly as shown, once. You never hold the tool that "
           "sends, and AppleScript cannot address Messages.",
           ("fulla.channel:Channel._admit", "fulla.channel:Channel._may_decide",
+           "fulla.channel:Channel._confirm_buttons", "fulla.imessage:draft_kind",
            "fulla.mac.tools:mac_imessage_deliver", "fulla.mac.tools:script_refusal",
            "fulla.worker:NOT_FOR_MANAGER", "fulla.tools.messages:send_message")),
     Limit("{owner}'s friends, and the groups {owner} allowed (where even {owner} gets it), talk "

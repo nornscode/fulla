@@ -145,6 +145,7 @@ def test_a_card_acts_with_the_apps_token(world):
     issue = next(k for k in github_cards.kinds(store, transport=transport) if k.name == github_cards.ISSUE_KIND)
     payload = github_cards.issue_payload(a.id, "Alpha", "nornscode/fulla", "A bug", "")
     conf = Confirmation(id="c", kind=issue.name, payload=payload, digest="d", address="x", message_id="1")
+    assert issue.approve is not None
     assert issue.approve(conf).note == "Filed nornscode/fulla#77."
 
 

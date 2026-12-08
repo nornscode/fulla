@@ -186,7 +186,7 @@ def _setup(config: Config):
         group_reminder_known=group_reminders.known,
         people=people, owner_ids=config.owner_ids, owner_name=config.fulla.owner_name,
         social_cap=config.channel.social_daily_cap, group_context=config.channel.group_context,
-        confirm_kinds=[imessage.kind(api), *github_cards.kinds(groups), linear_cards.kind(groups)],
+        confirm_kinds=[imessage.kind(api), imessage.draft_kind(), *github_cards.kinds(groups), linear_cards.kind(groups)],
         groups=groups, push_groups=push_groups, location=location,
         meeting_agent=MEETING_AGENT if config.public.enabled and config.public.meetings else "",
         meeting_known=public.known,

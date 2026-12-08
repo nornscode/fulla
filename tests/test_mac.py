@@ -420,6 +420,33 @@ def test_imessage_names_come_from_contacts_and_the_allow_list_wins(monkeypatch, 
     assert mac.resolve_recipient("Benji", CFG.imessage_allow) is None
 
 
+def test_contacts_find_lists_every_handle_and_sends_nothing(monkeypatch, fake, tmp_path):
+    assert mac.mac_contacts_find.handler("benji") == "No Contacts store on this Mac."
+    contacts_db(tmp_path)
+    people = [
+        {"first": "Benji", "last": "Hart", "org": "", "handle": "(604) 555-0199"},
+        {"first": "Benji", "last": "Hart", "org": "", "handle": "benji@example.com"},
+        {"first": "Benji", "last": "Hart", "org": "", "handle": "(604) 555-0199"},  # listed once
+        {"first": "", "last": "", "org": "Dentist", "handle": "front@dentist.example"},
+        {"first": "", "last": "", "org": "", "handle": "+15555550000"},  # nameless: never found
+    ]
+    sqlite_fake(monkeypatch, {"AddressBook-v22.abcddb": people})
+    assert mac.mac_contacts_find.handler("BENJI") == "Benji Hart: (604) 555-0199, benji@example.com"
+    assert mac.mac_contacts_find.handler("dent") == "Dentist: front@dentist.example"
+    assert mac.mac_contacts_find.handler("zed") == "No one in Contacts matches zed."
+    assert mac.mac_contacts_find.handler(" ").startswith("Refused")
+    assert fake.calls == []  # no AppleScript, so nothing reaches Messages
+    assert mac.resolve_recipient("Benji Hart", CFG.imessage_allow) is None
+
+
+def test_contacts_find_says_when_contacts_cannot_be_read(monkeypatch, fake, tmp_path):
+    contacts_db(tmp_path)
+    denied = subprocess.CompletedProcess([], 1, stdout="", stderr="Error: unable to open database: authorization denied")
+    sqlite_fake(monkeypatch, {"AddressBook-v22.abcddb": denied})
+    out = mac.mac_contacts_find.handler("benji")
+    assert out.startswith("Cannot read Contacts:") and "Full Disk Access" in out
+
+
 def test_imessage_names_survive_an_unreadable_contacts_store(monkeypatch, fake, tmp_path):
     contacts_db(tmp_path)
     denied = subprocess.CompletedProcess([], 1, stdout="", stderr="Error: unable to open database: authorization denied")
@@ -500,8 +527,8 @@ def test_tool_worker_joins_tools_only(monkeypatch):
     assert {t["name"] for t in join["tools"]} == {
         "mac_things_add", "mac_things_list", "mac_things_complete",
         "mac_applescript", "mac_reminders_create", "mac_reminders_list",
-        "mac_imessage_deliver", "mac_imessage_recent", "mac_imessage_unanswered", "mac_notify", "mac_window",
-        "mac_home_list", "mac_home_run",
+        "mac_imessage_deliver", "mac_imessage_recent", "mac_imessage_unanswered", "mac_contacts_find",
+        "mac_notify", "mac_window", "mac_home_list", "mac_home_run",
         "mac_tmux_list", "mac_tmux_read", "mac_tmux_send", "mac_tmux_new", "mac_tmux_rename",
         "mac_exec", "mac_read_file", "mac_write_file", "mac_edit_file", "mac_grep", "mac_glob",
     }
