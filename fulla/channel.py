@@ -352,6 +352,8 @@ class Channel:
         groups: GroupStore | None = None,
         push_groups: Callable[[], None] | None = None,
         location: LocationStore | None = None,
+        meeting_agent: str = "",
+        meeting_known: Callable[[int], bool] = lambda run_id: False,
     ):
         """`transports` by name; `owners` is the owner's chat id on each;
         `primary` is the transport whose owner address gets what has no
@@ -394,6 +396,8 @@ class Channel:
         self.reminder_known = reminder_known
         self.mac_task_agent = mac_task_agent
         self.mac_task_known = mac_task_known
+        self.meeting_agent = meeting_agent
+        self.meeting_known = meeting_known
         # Agents nobody answers: an ask from one is unstuck, never posted.
         self.unattended_agents = unattended_agents
         # Seconds between re-sends of the typing indicator; 0 sends it once.
@@ -1670,6 +1674,8 @@ class Channel:
                  ("Snooze 1d", f"a:{rid}:snooze 1 day")],
                 [("Drop it", f"a:{rid}:drop")],
             ]
+        if self.meeting_agent and agent_id == self._agent_ids.get(self.meeting_agent):
+            return [[("Accept", f"a:{rid}:accept"), ("Decline", f"a:{rid}:decline")]]
         return [[("Yes", f"a:{rid}:yes"), ("No", f"a:{rid}:no")]]
 
     def _ours(self, run_id: int, agent_id: int | None, conversation_id: int | None) -> bool:
@@ -1681,6 +1687,8 @@ class Channel:
             return self.reminder_known(run_id)
         if agent_id == ids.get(self.mac_task_agent):
             return self.mac_task_known(run_id)
+        if self.meeting_agent and agent_id == ids.get(self.meeting_agent):
+            return self.meeting_known(run_id)
         if agent_id == ids.get(self.manager_agent):
             return conversation_id is not None and conversation_id == self._standing_conversation_id()
         if agent_id == ids.get(self.group_reminder_agent):
@@ -1739,7 +1747,9 @@ class Channel:
         # Includes the unattended agents, to recognise their asks; `_ours`
         # names the agents it relays, so resolving these does not make them ours.
         for name in (self.manager_agent, self.reminder_agent, self.mac_task_agent, self.social_agent,
-                     self.group_reminder_agent, *self.unattended_agents):
+                     self.group_reminder_agent, self.meeting_agent, *self.unattended_agents):
+            if not name:
+                continue
             if name not in self._agent_ids:
                 try:
                     self._agent_ids[name] = self.client.get_agent(name).id

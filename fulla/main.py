@@ -39,6 +39,7 @@ import threading
 from norns import NornsClient
 
 from fulla import github_cards, here, imessage, linear_cards, runctx, tools
+from fulla.calcom import Calcom
 from fulla.calendar import Calendars
 from fulla.channel import Channel, ChannelState
 from fulla.coding import CodingGuard, Sandboxes
@@ -61,7 +62,8 @@ from fulla.signature import signal_secret_token, telegram_secret_token
 from fulla.sms import Sms
 from fulla.soul import Soul
 from fulla.telegram import Telegram
-from fulla.tools import group_reminders, mac_queue, reminders
+from fulla.tools import group_reminders, mac_queue, public, reminders
+from fulla.tools.public import MEETING_AGENT
 from fulla.wake import ServingNorns, declare_agent
 from fulla.worker import build_agents, group_agents, manager_prompt
 from norns_app.github_app import GitHubApp
@@ -86,6 +88,12 @@ def _transports(config: Config) -> dict[str, Telegram | Signal | Sms]:
                 "sms": "TWILIO_ACCOUNT_SID, TWILIO_AUTH_TOKEN, FULLA_SMS_NUMBER and FULLA_SMS_OWNER"}[config.channel.primary]
         raise SystemExit(f"FULLA_CHANNEL is {config.channel.primary}, so {need} are required")
     return transports
+
+
+def calcom(config: Config) -> Calcom | None:
+    """Cal.com for the public Fulla's meetings, when it is on and configured."""
+    pu = config.public
+    return Calcom(pu.calcom_api_key, pu.calcom_event_type_id) if pu.enabled and pu.meetings else None
 
 
 def github_app(config: Config) -> GitHubApp | None:
@@ -180,6 +188,8 @@ def _setup(config: Config):
         social_cap=config.channel.social_daily_cap, group_context=config.channel.group_context,
         confirm_kinds=[imessage.kind(api), imessage.draft_kind(), *github_cards.kinds(groups), linear_cards.kind(groups)],
         groups=groups, push_groups=push_groups, location=location,
+        meeting_agent=MEETING_AGENT if config.public.enabled and config.public.meetings else "",
+        meeting_known=public.known,
     )
     runctx.speakers_from(channel.speakers_of)  # so a group reminder knows who asked for it
     runctx.origins_from(channel.social_origin_of)  # and which group it serves
@@ -187,7 +197,7 @@ def _setup(config: Config):
                feedback=feedback, gaps=gaps, soul=soul, push_prompt=push_prompt, config=config, people=people,
                propose=channel.propose, imessage_allow=hosts.imessage_allow, groups=groups,
                push_groups=push_sources, api=api, hosts=hosts, say=channel.say, location=location,
-               pins=pins)
+               pins=pins, tell=channel.tell_owner, calcom=calcom(config))
     agents = lambda: build_agents(config, directives, hosts, soul, groups.sync(people), store=groups)
     # Whose Bubbo sandbox is whose: held on the model's calls, since Bubbo serves the tools.
     coding = CodingGuard(groups, Sandboxes(data_dir / "sandboxes.json"))

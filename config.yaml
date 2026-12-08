@@ -81,6 +81,28 @@ fulla:
   # The commit Fulla is running, set by the Dockerfile from CI's build arg. Empty: unknown.
   commit: ${FULLA_COMMIT:-}
 
+public:
+  # The owner's public Fulla: strangers on the owner's site, through the
+  # norns-chat gateway (github.com/nornscode/norns-chat). It is a separate
+  # agent, fulla-public, with none of the owner's facts, calendar, reminders,
+  # machines or soul; what it knows about the owner is the profile below.
+  # Off unless enabled.
+  enabled: ${FULLA_PUBLIC:-}
+  # The owner's site: list_posts reads its RSS (index.xml), read_post reads
+  # pages there and nowhere else.
+  site_url: ${FULLA_PUBLIC_SITE:-}
+  # The public page about the owner, markdown, written by the owner. Empty
+  # means data_dir/public.md. Everything in it may be said to anyone.
+  profile: ${FULLA_PUBLIC_PROFILE:-}
+  # Cal.com, for meeting requests. The event type should require confirmation:
+  # a request parks a fulla-meeting run on the owner's Accept or Decline.
+  # Either empty: no meetings.
+  calcom_api_key: ${CALCOM_API_KEY:-}
+  calcom_event_type_id: ${CALCOM_EVENT_TYPE_ID:-0}
+  # Notes strangers may leave the owner: all together per day, and per visitor.
+  notes_per_day: ${FULLA_PUBLIC_NOTES_PER_DAY:-10}
+  notes_per_visitor: ${FULLA_PUBLIC_NOTES_PER_VISITOR:-2}
+
 mac:
   # Read only by the Mac worker (`fulla-mac`). Apps `mac_applescript` may address;
   # every other app is refused, as is `do shell script`.
