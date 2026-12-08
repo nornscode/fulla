@@ -86,6 +86,10 @@ class FakeApi:
     triggers: list = field(default_factory=list)
     calls: list = field(default_factory=list)
     refuse: str = ""  # a 422 error for create and update
+    events: bool = False  # a Norns with trigger zones and events
+
+    def supports_events(self):
+        return self.events
 
     def get_agent(self, name):
         assert name == "fulla"
@@ -99,11 +103,11 @@ class FakeApi:
         resp = httpx.Response(422, json={"error": self.refuse}, request=req)
         raise httpx.HTTPStatusError("422", request=req, response=resp)
 
-    def create_trigger(self, *, agent_id, name, cron, message, conversation_key, enabled=True):
+    def create_trigger(self, *, agent_id, name, message, conversation_key, cron=None, enabled=True, **extra):
         if self.refuse:
             self._refused()
         t = Trigger(id=len(self.triggers) + 1, agent_id=agent_id, name=name, cron=cron, message=message,
-                    conversation_key=conversation_key, enabled=enabled)
+                    conversation_key=conversation_key, enabled=enabled, **extra)
         self.triggers.append(t)
         self.calls.append(("create", name))
         return t

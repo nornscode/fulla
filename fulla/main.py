@@ -38,7 +38,7 @@ import threading
 
 from norns import NornsClient
 
-from fulla import github_cards, imessage, linear_cards, runctx, tools
+from fulla import github_cards, here, imessage, linear_cards, runctx, tools
 from fulla.calendar import Calendars
 from fulla.channel import Channel, ChannelState
 from fulla.coding import CodingGuard, Sandboxes
@@ -47,12 +47,14 @@ from fulla.db import Database
 from fulla.directives import DirectiveStore
 from fulla.facts import FactStore
 from fulla.feedback import FeedbackStore
+from fulla.follow import ZoneFollower
 from fulla.gaps import GapStore
 from fulla.groups import GroupStore
 from fulla.hosts import HostStore, NameTaken, Refusals, parse_announcement
 from fulla.location import LocationStore
 from fulla.norns_api import NornsApi
 from fulla.people import PeopleStore
+from fulla.schedule import Pins
 from fulla.server import serve
 from fulla.signal import Signal
 from fulla.signature import signal_secret_token, telegram_secret_token
@@ -142,6 +144,12 @@ def _setup(config: Config):
 
     refusals = Refusals()
     location = LocationStore(data_dir / "location.json")
+    # The owner's zone is where their phone last put them, home until then.
+    here.init(home=config.fulla.timezone,
+              current=(lambda: location.zone) if config.fulla.follow_zone else None)
+    pins = Pins(data_dir / "timer_pins.json")
+    if config.fulla.follow_zone:
+        location.listeners.append(ZoneFollower(store=location, api=api, pins=pins, push_prompt=push_prompt))
 
     def on_host(data: dict) -> list[str]:
         host = parse_announcement(data)  # ValueError -> 400 from the server
@@ -178,7 +186,8 @@ def _setup(config: Config):
     tools.init(client=client, store=store, calendars=calendars, directives=directives,
                feedback=feedback, gaps=gaps, soul=soul, push_prompt=push_prompt, config=config, people=people,
                propose=channel.propose, imessage_allow=hosts.imessage_allow, groups=groups,
-               push_groups=push_sources, api=api, hosts=hosts, say=channel.say, location=location)
+               push_groups=push_sources, api=api, hosts=hosts, say=channel.say, location=location,
+               pins=pins)
     agents = lambda: build_agents(config, directives, hosts, soul, groups.sync(people), store=groups)
     # Whose Bubbo sandbox is whose: held on the model's calls, since Bubbo serves the tools.
     coding = CodingGuard(groups, Sandboxes(data_dir / "sandboxes.json"))

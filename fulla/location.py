@@ -9,7 +9,8 @@ Telegram is recorded the same way (`channel.py`). The manager reads it with
 `where_is_owner` (`tools/location.py`); nobody else can.
 
 Kept small on purpose, in `location.json`: the latest fix only, the last few
-region crossings, and the places the owner named. No track history: "where
+region crossings, the places the owner named, and the time zone the owner
+is in (`zone`, kept by `follow.ZoneFollower`; `here.zone` reads it). No track history: "where
 was I on Tuesday" is not something Fulla needs to be able to answer, and
 what is not kept cannot leak. `forget` wipes the fix and the crossings.
 """
@@ -17,11 +18,15 @@ what is not kept cannot leak. `forget` wipes the fix and the crossings.
 from __future__ import annotations
 
 import json
+import logging
 import math
 import threading
+from collections.abc import Callable
 from dataclasses import asdict, dataclass, field
 from datetime import UTC, datetime
 from pathlib import Path
+
+log = logging.getLogger(__name__)
 
 # Region crossings kept, newest last. Enough to say "left home at 8:12,
 # got to the office at 8:41"; not a diary.
@@ -118,12 +123,16 @@ class LocationStore:
         self.latest: Fix | None = None
         self.transitions: list[Transition] = []
         self.places: list[Place] = []
+        self.zone: str | None = None  # IANA; None until the phone has said where it is
+        # Called, outside the lock, with each item `record` keeps.
+        self.listeners: list[Callable[[Fix | Transition], None]] = []
         if path.exists():
             raw = json.loads(path.read_text() or "{}")
             if raw.get("latest"):
                 self.latest = Fix(**raw["latest"])
             self.transitions = [Transition(**t) for t in raw.get("transitions", [])]
             self.places = [Place(**p) for p in raw.get("places", [])]
+            self.zone = raw.get("zone") or None
 
     def _save(self):
         self.path.parent.mkdir(parents=True, exist_ok=True)
@@ -132,13 +141,16 @@ class LocationStore:
             "latest": asdict(self.latest) if self.latest else None,
             "transitions": [asdict(t) for t in self.transitions],
             "places": [asdict(p) for p in self.places],
+            "zone": self.zone,
         }, indent=2))
         tmp.replace(self.path)
 
     def record(self, item: Fix | Transition) -> bool:
         """Keep a fix if it is newer than the one held (OwnTracks sends a
         queue of old ones after being offline, oldest first, and a late one
-        must not replace a fresh one); keep a crossing once. True if kept."""
+        must not replace a fresh one); keep a crossing once. True if kept.
+        Each listener hears what was kept; one that fails is logged, never
+        the phone's problem."""
         with self._lock:
             if isinstance(item, Fix):
                 if self.latest is not None and item.at < self.latest.at:
@@ -151,7 +163,17 @@ class LocationStore:
                 self.transitions.sort(key=lambda t: t.at)
                 del self.transitions[:-MAX_TRANSITIONS]
             self._save()
-            return True
+        for listener in list(self.listeners):
+            try:
+                listener(item)
+            except Exception:
+                log.exception("a location listener failed")
+        return True
+
+    def set_zone(self, zone: str | None) -> None:
+        with self._lock:
+            self.zone = zone
+            self._save()
 
     def save_place(self, name: str, radius_m: float = DEFAULT_RADIUS_M) -> Place:
         """Name the spot of the latest fix. Replaces a place of the same name.
@@ -179,7 +201,8 @@ class LocationStore:
 
     def forget(self) -> None:
         """Wipe the fix and the crossings. Named places stay: they are the
-        owner's words, not the phone's."""
+        owner's words, not the phone's. So does the zone: it is the clock
+        the owner's timers keep, and dropping it would move them all."""
         with self._lock:
             self.latest = None
             self.transitions = []

@@ -51,9 +51,11 @@ class MessageResult:
 
 
 def _parse_trigger(data: dict) -> Trigger:
-    return Trigger(id=data["id"], agent_id=data["agent_id"], name=data["name"], cron=data["cron"],
+    return Trigger(id=data["id"], agent_id=data["agent_id"], name=data["name"], cron=data.get("cron"),
                    message=data["message"], conversation_key=data.get("conversation_key"),
-                   enabled=bool(data.get("enabled", True)), last_fired_at=data.get("last_fired_at"))
+                   enabled=bool(data.get("enabled", True)), last_fired_at=data.get("last_fired_at"),
+                   kind=data.get("kind") or "schedule", timezone=data.get("timezone") or "Etc/UTC",
+                   event=data.get("event"), event_filter=data.get("event_filter") or {})
 
 
 def _parse_run(data: dict) -> Run:
@@ -84,6 +86,7 @@ class NornsApi:
             headers={"Authorization": f"Bearer {api_key}"},
             timeout=30,
         )
+        self._events: bool | None = None
 
     def _request(self, method: str, path: str, **kwargs) -> httpx.Response:
         resp = self._http.request(method, path, **kwargs)
@@ -181,23 +184,49 @@ class NornsApi:
         self._request("POST", f"/api/v1/runs/{run_id}/reply", json={"answer": answer})
 
     # Triggers: Norns's timers, which the manager's schedule tools manage for
-    # the owner (schedule.py). `cron` is UTC, five fields or an alias.
+    # the owner (schedule.py). `cron` is five fields or an alias, read in the
+    # trigger's `timezone` (UTC on a Norns from before zones, which ignores it).
 
     def list_triggers(self, agent_id: int | None = None) -> list[Trigger]:
         params = {"agent_id": agent_id} if agent_id is not None else {}
         data = self._request("GET", "/api/v1/triggers", params=params).json()["data"]
         return [_parse_trigger(t) for t in data]
 
-    def create_trigger(self, *, agent_id: int, name: str, cron: str, message: str,
-                       conversation_key: str, enabled: bool = True) -> Trigger:
-        body = {"agent_id": agent_id, "name": name, "cron": cron, "message": message,
-                "conversation_key": conversation_key, "enabled": enabled}
+    def create_trigger(self, *, agent_id: int, name: str, message: str, conversation_key: str,
+                       cron: str | None = None, enabled: bool = True, **extra) -> Trigger:
+        """`extra` is what only a Norns with zones and events takes: timezone,
+        kind, event, event_filter. Send it only when `supports_events()`."""
+        body = {"agent_id": agent_id, "name": name, "message": message,
+                "conversation_key": conversation_key, "enabled": enabled, **extra}
+        if cron is not None:
+            body["cron"] = cron
         return _parse_trigger(self._request("POST", "/api/v1/triggers", json=body).json()["data"])
 
     def update_trigger(self, trigger_id: int, **fields) -> Trigger:
-        """Change what is given: cron, message, conversation_key, enabled, name."""
+        """Change what is given: cron, message, conversation_key, enabled, name,
+        and on a Norns with zones timezone, kind, event, event_filter."""
         return _parse_trigger(
             self._request("PATCH", f"/api/v1/triggers/{trigger_id}", json=fields).json()["data"])
+
+    def supports_events(self) -> bool:
+        """Whether this Norns reads a trigger's cron in its own zone and takes
+        events (they shipped together): it answers POST /api/v1/events, where
+        an older one answers 404. Asked once, with an event no trigger
+        listens for; a failure to ask is a no, asked again next time."""
+        if self._events is None:
+            try:
+                resp = self._http.post("/api/v1/events", json={"event": "fulla.probe"})
+            except httpx.HTTPError:
+                return False
+            if resp.status_code >= 500:
+                return False
+            self._events = resp.status_code == 202
+        return self._events
+
+    def post_event(self, event: str, payload: dict) -> dict:
+        """Deliver an event to the tenant's event triggers; Norns's answer
+        (`fired`, `skipped`)."""
+        return self._request("POST", "/api/v1/events", json={"event": event, "payload": payload}).json()
 
     def delete_trigger(self, trigger_id: int) -> bool:
         """False if Norns answered 404: it was already gone."""

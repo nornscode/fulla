@@ -149,7 +149,7 @@ def group_tools(enabled: list[str]) -> list:
 
 def init(*, client, store, calendars, directives, feedback, gaps, soul, push_prompt, config,
          people=None, propose=None, imessage_allow=dict, groups=None, push_groups=None, api=None,
-         hosts=None, say=None, location=None):
+         hosts=None, say=None, location=None, pins=None):
     clock.init(timezone=config.fulla.timezone)
     messages_mod.init(say=say)
     location_mod.init(store=location)
@@ -178,4 +178,5 @@ def init(*, client, store, calendars, directives, feedback, gaps, soul, push_pro
     if people is not None and groups is not None:
         groups_mod.init(store=groups, people=people, push=push_groups, owner_name=config.fulla.owner_name)
     imessage_mod.init(propose=propose, allow=imessage_allow)  # pyright: ignore[reportArgumentType]
-    schedule_mod.init(api=api, conversation_key=config.conversation_key, tz=config.fulla.timezone)
+    schedule_mod.init(api=api, conversation_key=config.conversation_key, tz=config.fulla.timezone,
+                      pins=pins)

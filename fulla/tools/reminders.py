@@ -17,7 +17,7 @@ from zoneinfo import ZoneInfo
 
 from norns import NornsClient
 
-from fulla import zones
+from fulla import here, zones
 from fulla.db import Database, RunIndex
 from fulla.norns_api import NornsApi, run_gone
 from fulla.tooldef import tool
@@ -60,7 +60,7 @@ def schedule_reminder(what: str, due_at: str, tz: str = "") -> str:
     and pass the zone as `tz`, an IANA name like America/Vancouver; never convert it
     yourself. Check the time in the reply. Returns the reminder's run id."""
     try:
-        due = zones.parse(due_at, tz, ZoneInfo(_tz))
+        due = zones.parse(due_at, tz, ZoneInfo(here.zone(_tz)))
     except ValueError as e:
         return str(e)
 

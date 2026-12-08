@@ -30,7 +30,7 @@ from zoneinfo import ZoneInfo
 import httpx
 from norns import NornsClient, tool
 
-from fulla import runctx, zones
+from fulla import here, runctx, zones
 from fulla.db import Database, RunIndex
 
 FOLLOWUP_AGENT = "fulla-followup"
@@ -63,7 +63,7 @@ def schedule_followup(what: str, due_at: str) -> str:
     look at and why; `due_at` is an ISO 8601 local datetime (use `now`). Not for the owner's
     commitments; those are `schedule_reminder`."""
     try:
-        due = zones.parse(due_at, "", ZoneInfo(_tz))
+        due = zones.parse(due_at, "", ZoneInfo(here.zone(_tz)))
     except ValueError as e:
         return str(e)
 

@@ -9,7 +9,7 @@ from pathlib import Path
 
 from norns import Agent
 
-from fulla import limits, shell, tmux
+from fulla import here, limits, shell, tmux
 from fulla.coding import CODING_TOOLS, WATCH_TOOLS
 from fulla.config import Config
 from fulla.directives import DirectiveStore
@@ -920,7 +920,7 @@ def manager_prompt(config: Config, directives: DirectiveStore, hosts: HostStore 
                    soul: Soul | None = None, store: GroupStore | None = None) -> str:
     owner = config.fulla.owner_name
     return MANAGER_PROMPT.format(
-        owner=owner, timezone=config.fulla.timezone, directives=directives.render(),
+        owner=owner, timezone=here.zone(config.fulla.timezone), directives=directives.render(),
         terminals=_hosts(hosts).render(owner), soul=_soul(soul).render(owner),
         capabilities=capability_map(owner, hosts),
         sources=owner_sources(owner, store, config.fulla.repo, config.fulla.commit),
@@ -946,7 +946,7 @@ def build_agents(config: Config, directives: DirectiveStore, hosts: HostStore | 
     per allowed group in `groups` (the records the group store holds for
     the people store's allowed groups), built afresh at each join. Only the
     manager runs on `config.fulla.model`; the rest run smaller."""
-    fmt = {"owner": config.fulla.owner_name, "timezone": config.fulla.timezone}
+    fmt = {"owner": config.fulla.owner_name, "timezone": here.zone(config.fulla.timezone)}
     manager = Agent(
         name=MANAGER_AGENT,
         model=config.fulla.model,

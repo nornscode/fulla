@@ -17,7 +17,7 @@ from zoneinfo import ZoneInfo
 import httpx
 from norns import NornsClient
 
-from fulla import zones
+from fulla import here, zones
 from fulla.tooldef import tool
 from fulla.untrusted import untrusted
 
@@ -51,7 +51,7 @@ def _when(stamp: str | None) -> str:
         dt = datetime.fromisoformat(stamp)
     except ValueError:
         return stamp
-    return zones.show(dt.astimezone(ZoneInfo(_tz))) if dt.tzinfo else stamp
+    return zones.show(dt.astimezone(ZoneInfo(here.zone(_tz)))) if dt.tzinfo else stamp
 
 
 def _tool_calls(event_type: str, payload: dict, seq: int) -> list[tuple[str, str]]:
