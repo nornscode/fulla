@@ -28,4 +28,4 @@ If you confirm or decline in Cal.com directly, tapping either button afterwards 
 
 ## What it can't do
 
-Read anything but your site, run errands, see your calendar's events (only free/busy, through Cal.com's slots), or send anything to a stranger except what Cal.com sends on your answer.
+Read anything but your site, run errands, see your calendar's events (only free/busy, through Cal.com's slots), or send anything to a stranger except what Cal.com sends on your answer. It also never sees Norns runs: core's `list_runs` and `inspect_run` reach your whole tenant, so they are withheld, and a call to one that slips through is refused before Norns sees it.

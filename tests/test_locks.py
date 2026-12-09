@@ -103,3 +103,23 @@ def test_the_group_comes_from_the_run_and_nothing_outside_its_sources_is_reachab
 def test_a_group_agent_is_withheld_what_the_social_agent_is():
     assert withheld_for("fulla-group-ab12") == WITHHELD[SOCIAL_AGENT]
     assert withheld_for("fulla") == WITHHELD["fulla"] and withheld_for("someone-else") == frozenset()
+
+
+def test_public_agents_never_read_runs():
+    from fulla.tools.public import MEETING_AGENT, PUBLIC_AGENT
+    for agent in (PUBLIC_AGENT, MEETING_AGENT):
+        assert {"list_runs", "inspect_run"} <= withheld_for(agent)
+
+
+def test_a_withheld_call_that_slips_through_is_refused():
+    from fulla.tools.public import PUBLIC_AGENT
+    from fulla.wake import NOT_OFFERED, held_back
+    sneaky = {"content": "", "tool_calls": [{"id": "1", "name": "list_runs", "arguments": {}}], "finish_reason": "tool_use"}
+    out = held_back(PUBLIC_AGENT, [], sneaky)
+    assert "tool_calls" not in out and out["final_output"] == NOT_OFFERED and out["finish_reason"] == "stop"
+    fine = {"content": "", "tool_calls": [{"id": "1", "name": "find_times", "arguments": {}}]}
+    assert held_back(PUBLIC_AGENT, [], fine) is fine
+    # The owner's own Fulla keeps them, and an unknown agent is left alone.
+    owner_call = {"content": "", "tool_calls": [{"id": "1", "name": "list_runs", "arguments": {}}]}
+    assert held_back("fulla", [], owner_call) is owner_call
+    assert held_back(None, [], owner_call) is owner_call
