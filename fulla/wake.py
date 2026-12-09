@@ -42,16 +42,21 @@ log = logging.getLogger("fulla.wake")
 # are using: a `wait` there would hold the conversation busy and queue
 # everyone's next message behind it, so it never sees `wait` (a timed thing
 # is `schedule_group_reminder`); the reader is still reachable.
+# Core's built-ins that read runs: across the tenant, not just the caller's own.
+RUN_READS = ("list_runs", "inspect_run")
+
 WITHHELD = {
     # The manager never sleeps: anything later is a reminder or a follow-up,
     # and a manager parked on `wait` refuses every owner message as busy.
     MANAGER_AGENT: frozenset({"wait"}),
     READER_AGENT: frozenset({"ask_human", "wait", "launch_agent", "list_agents"}),
     # The public Fulla asks the visitor in its reply; the gateway shows no
-    # questions, and a sleeping run would hold the visitor's chat busy.
-    PUBLIC_AGENT: frozenset({"ask_human", "wait", "launch_agent", "list_agents"}),
+    # questions, and a sleeping run would hold the visitor's chat busy. It
+    # never sees runs either: `list_runs` and `inspect_run` reach the whole
+    # tenant, the owner's own conversations included.
+    PUBLIC_AGENT: frozenset({"ask_human", "wait", "launch_agent", "list_agents", *RUN_READS}),
     # A meeting run asks the owner, once, and nothing else.
-    MEETING_AGENT: frozenset({"wait", "launch_agent", "list_agents"}),
+    MEETING_AGENT: frozenset({"wait", "launch_agent", "list_agents", *RUN_READS}),
     FOLLOWUP_AGENT: frozenset({"ask_human", "launch_agent", "list_agents"}),
     WATCH_AGENT: frozenset({"ask_human", "launch_agent", "list_agents"}),
     SOCIAL_AGENT: frozenset({"ask_human", "wait", "list_agents"}),
@@ -118,6 +123,22 @@ def withheld_for(name: str, messages: list[dict] | None = None) -> frozenset[str
     if name in WITHHELD_ON_QUIET and quiet_turn(messages):
         withheld = withheld | WITHHELD_ON_QUIET[name]
     return withheld
+
+
+NOT_OFFERED = "That isn't something I can do here."
+
+
+def held_back(name: str | None, messages: list[dict] | None, result: dict) -> dict:
+    """The model's response, or a plain refusal in its place when it calls a
+    tool withheld from this agent anyway. Withheld tools are left out of what
+    the model is offered, but core serves its built-ins to whoever names them,
+    so a call to one that slips through stops here, before core sees it."""
+    withheld = withheld_for(name, messages) if name else frozenset()
+    if any(c.get("name") in withheld for c in result.get("tool_calls") or []):
+        out = {k: v for k, v in result.items() if k != "tool_calls"}
+        out.update(content=NOT_OFFERED, finish_reason="stop", final_output=NOT_OFFERED)
+        return out
+    return result
 
 
 def without_tools(task: dict, names: frozenset[str]) -> dict:
@@ -217,6 +238,7 @@ class ServingNorns(Norns):
     async def _handle_llm_task(self, task):
         name = await self._agent_name(task)
         result = await super()._handle_llm_task(for_turn(name, task, self.hosts(), self.owner))
+        result = held_back(name, task.get("messages"), result)
         if self.coding is not None and task.get("purpose") != "compact":
             # The Bubbo tools are not ours to serve, so their scope is held
             # here, on the model's calls; an unknown agent is no scope at all.
