@@ -12,6 +12,7 @@ from fulla.norns_api import Agent, Busy, MessageResult, NornsApi, Run, WaitingFo
 from fulla.people import PeopleStore
 from fulla.telegram import as_reaction
 from fulla.transport import Inbound
+from fulla.untrusted import untrusted
 
 MANAGER, REMINDER, MAC_TASK, FOLLOWUP, READER, SOCIAL, GROUP_REMINDER, OTHER = 1, 2, 3, 4, 5, 6, 7, 9
 STANDING = 1  # the owner's conversation id
@@ -683,6 +684,16 @@ def test_reaction_on_another_question_is_yes_or_no(tmp_path):
     react(ch, mid, "😴")
     react(ch, mid, "👎")
     assert client.replies == [(5, "no")]
+
+
+def test_a_question_quoting_a_stranger_shows_the_owner_no_markers(tmp_path):
+    ch, tg, client = make(tmp_path)
+    question = "Meet Sam?\n" + untrusted("topic", "a visitor, who says they are Sam", "Durable execution") + "\nAccept?"
+    ch.handle_event(event("run.waiting", 5, question=question, tool_call_id="tc5"))
+    shown = "Meet Sam?\nTopic, from a visitor, who says they are Sam:\nDurable execution\nAccept?"
+    assert tg.sent[-1][0] == shown
+    react(ch, mids(ch)[0], "👍")
+    assert client.replies == [(5, "yes")] and tg.edited[-1][1] == shown + "\n\n→ yes"
 
 
 def test_reaction_on_a_relayed_message_goes_to_the_manager_once(tmp_path):

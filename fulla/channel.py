@@ -70,7 +70,7 @@ from fulla.location import Fix, LocationStore
 from fulla.norns_api import Busy, NornsApi
 from fulla.people import PeopleStore
 from fulla.transport import Inbound, Transport
-from fulla.untrusted import untrusted
+from fulla.untrusted import for_owner, untrusted
 
 logger = logging.getLogger("fulla.channel")
 
@@ -1581,10 +1581,13 @@ class Channel:
             if key in self.state.posted:
                 return
             self._finish_working_locked(run_id)
-            r = self._send(target, question, buttons=self._buttons_for(run_id, agent_id))
+            # The owner reads it without the markers; a reaction quotes it,
+            # markers and all, to the model.
+            shown = for_owner(question)
+            r = self._send(target, shown, buttons=self._buttons_for(run_id, agent_id))
             self.state.posted[key] = r
             self.state.message_runs[r] = run_id
-            self.state.questions[r] = question
+            self.state.questions[r] = shown
             self.state.question_agents[r] = agent_id
             self.state.texts[r] = question
             if self._is_manager(agent_id):
@@ -1763,7 +1766,7 @@ class Channel:
         """A line to the owner at the primary address, from Fulla's own side
         (a machine refused for its name), not from a run. Best effort."""
         try:
-            r = self._send(self.primary, text)
+            r = self._send(self.primary, for_owner(text))
             with self._lock:
                 self.state.texts[r] = text
                 self.state.save()

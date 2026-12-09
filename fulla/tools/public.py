@@ -331,8 +331,12 @@ def request_meeting(start: str, name: str, email: str, topic: str, tz: str = "")
 
 
 def _answer(run_id: int) -> str | None:
-    """The owner's answer to this run's question, from its event log."""
-    answers = [e.payload.get("content") for e in _client.get_events(run_id) if e.event_type == "user_response"]
+    """The owner's answer to this run's question, from its event log: Norns
+    records it as the `ask_human` call's result, however it came (a typed
+    reply, a reaction, a button)."""
+    answers = [e.payload.get("content") for e in _client.get_events(run_id)
+               if e.event_type == "tool_result" and e.payload.get("name") == "ask_human"
+               and not e.payload.get("is_error")]
     answers = [a for a in answers if isinstance(a, str)]
     return answers[-1].strip() if answers else None
 
