@@ -171,6 +171,19 @@ class NornsApi:
         newest = max(events, key=lambda e: e.get("sequence", 0))
         return str(newest.get("event_type") or newest.get("type") or "")
 
+    def last_answer_at(self, run_id: int, tool: str = "ask_human") -> str:
+        """When the run's newest answer to `tool` was recorded (ISO 8601), or ""
+        if it has none. An answer is the call's tool_result."""
+        body = self._request("GET", f"/api/v1/runs/{run_id}/events").json()
+        events = body.get("data", body) if isinstance(body, dict) else body
+        if not isinstance(events, list):
+            return ""
+        answers = [e for e in events if (e.get("event_type") or e.get("type")) == "tool_result"
+                   and (e.get("payload") or {}).get("name") == tool]
+        if not answers:
+            return ""
+        return str(max(answers, key=lambda e: e.get("sequence", 0)).get("inserted_at") or "")
+
     def cancel_run(self, run_id: int) -> bool:
         """Stop a run. False if Norns answered 404: the run is gone, or this
         Norns has no cancel endpoint yet."""
