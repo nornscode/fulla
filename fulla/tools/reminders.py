@@ -12,6 +12,8 @@ from __future__ import annotations
 
 import logging
 import re
+import threading
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from zoneinfo import ZoneInfo
 
@@ -26,6 +28,10 @@ logger = logging.getLogger(__name__)
 
 REMINDER_AGENT = "fulla-reminder"
 TERMINAL = {"completed", "failed", "error", "cancelled"}
+# A reminder still unanswered this long after it came due (or after the owner
+# last answered it, for a snooze) has been let go: it closes on its own.
+GIVE_UP_AFTER = timedelta(hours=24)
+SWEEP_EVERY = 3600.0  # seconds between looks for reminders to give up on
 
 _client: NornsClient | None = None
 _api: NornsApi | None = None
@@ -119,3 +125,56 @@ def drop_reminder(run_id: int) -> str:
         return f"Could not close run {run_id}: {e}"
     _index.remove(run_id)
     return f"Closed: {entry['what']}"
+
+
+def _when(stamp: str) -> datetime | None:
+    """An ISO 8601 time; one without a zone is UTC, as Norns writes them."""
+    try:
+        t = datetime.fromisoformat(stamp)
+    except (ValueError, AttributeError):
+        return None
+    return t if t.tzinfo else t.replace(tzinfo=UTC)
+
+
+def give_up_stale(now: datetime | None = None) -> list[str]:
+    """Close every reminder that has waited on the owner for GIVE_UP_AFTER
+    past its due time, or past their last answer when they snoozed it. Nobody
+    answering for a day is an answer: the moment has passed, and a question
+    left open forever only clutters the runs. Returns what it closed. A
+    reminder that is still asleep, or whose run Norns cannot speak for right
+    now, is left alone."""
+    now = now or datetime.now(UTC)
+    closed = []
+    for run_id, entry in _index.items():
+        due = _when(entry.get("due_at", ""))
+        if due is None or now - due < GIVE_UP_AFTER:
+            continue
+        try:
+            if _client.get_run(int(run_id)).status != "waiting":
+                continue
+            answered = _when(_api.last_answer_at(int(run_id)))
+            if answered is not None and now - answered < GIVE_UP_AFTER:
+                continue
+            _api.cancel_run(int(run_id))
+        except Exception as e:
+            if not run_gone(e):
+                logger.warning("could not check reminder run %s for giving up: %s", run_id, e)
+                continue
+        _index.remove(run_id)
+        logger.info("gave up on reminder run %s (%s, due %s): unanswered for %s",
+                    run_id, entry["what"], entry["due_at"], GIVE_UP_AFTER)
+        closed.append(entry["what"])
+    return closed
+
+
+def sweep_forever(stop: threading.Event | None = None, every: float = SWEEP_EVERY) -> None:
+    """`give_up_stale` now and then every `every` seconds, until `stop` is set.
+    Never raises: a failed sweep is tried again next time."""
+    stop = stop or threading.Event()
+    while True:
+        try:
+            give_up_stale()
+        except Exception:
+            logger.exception("reminder sweep failed; trying again later")
+        if stop.wait(every):
+            return

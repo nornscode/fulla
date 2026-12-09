@@ -229,6 +229,11 @@ def _reconcile(channel: Channel):
         logger.exception("reconcile failed; carrying on")
 
 
+def _sweep_reminders() -> None:
+    """Give up on reminders nobody answered, in the background (tools/reminders.py)."""
+    threading.Thread(target=reminders.sweep_forever, name="reminder-sweep", daemon=True).start()
+
+
 def serve_main():
     config = load_config()
     transports, channel, _directives, hosts, _soul, on_host, agents, coding, location = _setup(config)
@@ -270,6 +275,7 @@ def serve_main():
             logger.exception("could not set the twilio webhook")
     logger.info("primary address %s; standing conversation %s", config.primary_address, config.conversation_key)
     _reconcile(channel)
+    _sweep_reminders()
     logger.info("serving on :%d", server.server_port)
 
     _run_worker(config, agents, hosts, coding, worker_id=os.environ.get("NORNS_WORKER_ID", "fulla"))
@@ -312,6 +318,7 @@ def main():
     for transport in transports.values():
         threading.Thread(target=transport.poll, args=(channel.handle, stop), daemon=True).start()
     _reconcile(channel)
+    _sweep_reminders()
     logger.info("Fulla is up: polling %s, run events on :%d", ", ".join(transports), server.server_port)
 
     try:
