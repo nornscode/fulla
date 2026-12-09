@@ -74,6 +74,12 @@ class FullaConfig:
     github_app_key: str = ""  # its private key, PEM (FULLA_GITHUB_APP_KEY)
     repo: str = ""  # Fulla's own repository, owner/name (FULLA_REPO); empty means Fulla is not told
     commit: str = ""  # the commit Fulla is running, baked in at build (FULLA_COMMIT); empty when unknown
+    gmail_address: str = ""  # the owner's Gmail address (FULLA_GMAIL_ADDRESS); with the password, mail_* is on
+    gmail_app_password: str = field(default="", repr=False)  # a Google app password (FULLA_GMAIL_APP_PASSWORD)
+
+    @property
+    def gmail(self) -> bool:
+        return bool(self.gmail_address and self.gmail_app_password)
 
 
 @dataclass
@@ -258,6 +264,9 @@ def load_config(path: str | Path = "config.yaml") -> Config:
             github_app_key=str(fu.get("github_app_key") or "").strip(),
             repo=(fu.get("repo") or "").strip(),
             commit=(fu.get("commit") or "").strip(),
+            gmail_address=str(fu.get("gmail_address") or "").strip(),
+            # Google shows an app password in groups of four; the spaces are not part of it.
+            gmail_app_password=str(fu.get("gmail_app_password") or "").replace(" ", "").strip(),
         ),
         mac=MacConfig(
             applescript_apps=_parse_list(mc.get("applescript_apps") or ""),

@@ -1,0 +1,304 @@
+"""The owner's Gmail, read over IMAP with a Google app password. Read-only.
+
+An app password opens the whole mailbox, so read-only is held here, in code:
+the mailbox is opened with EXAMINE, and `ReadOnlyIMAP` refuses every command
+but the handful reading takes (no STORE, COPY, MOVE, APPEND, EXPUNGE, no
+SELECT) and any fetch that would mark a message read. The password lives only
+in this object: it is not in its repr, never logged, and never in what a tool
+returns; a failure is reported by type alone.
+
+Search is Gmail's own syntax (`from:landlord newer_than:7d`) through Gmail's
+X-GM-RAW extension, over All Mail, found by its \\All flag since the name is
+localised. A message is named by its X-GM-MSGID, which stays the same in every
+folder and across sessions; a thread by X-GM-THRID.
+"""
+
+from __future__ import annotations
+
+import email
+import email.policy
+import imaplib
+import logging
+import re
+from dataclasses import dataclass, field
+from datetime import datetime
+from email.message import EmailMessage
+from email.utils import parsedate_to_datetime
+from html.parser import HTMLParser
+
+logger = logging.getLogger("fulla.gmail")
+
+HOST = "imap.gmail.com"
+TIMEOUT = 30
+
+# The IMAP commands reading takes. Anything else raises before it is sent.
+_ALLOWED = frozenset({"CAPABILITY", "LOGIN", "LIST", "EXAMINE", "UID", "LOGOUT", "NOOP"})
+_ALLOWED_UID = frozenset({"SEARCH", "FETCH"})
+# A fetch of BODY[...] (not BODY.PEEK[...]) or RFC822 / RFC822.TEXT sets \Seen.
+_MARKS_READ = re.compile(r"BODY\[|RFC822(?!\.SIZE|\.HEADER)", re.IGNORECASE)
+
+
+class Refused(Exception):
+    """A command `ReadOnlyIMAP` will not send."""
+
+
+class ReadOnlyIMAP(imaplib.IMAP4_SSL):
+    """IMAP that can only read. Every command imaplib sends passes through
+    `_command`, so the check there covers every method, `select` included
+    (readonly=False would send SELECT, which is refused)."""
+
+    def _command(self, name, *args):
+        name = name.upper()
+        if name not in _ALLOWED:
+            raise Refused(name)
+        if name == "UID":
+            sub = str(args[0]).upper() if args else ""
+            if sub not in _ALLOWED_UID:
+                raise Refused(f"UID {sub}")
+            if sub == "FETCH" and _MARKS_READ.search(" ".join(str(a) for a in args[1:])):
+                raise Refused("a fetch that marks the message read")
+        return super()._command(name, *args)  # pyright: ignore[reportAttributeAccessIssue]
+
+
+@dataclass
+class Summary:
+    id: str  # X-GM-MSGID
+    thread: str  # X-GM-THRID
+    date: datetime | None
+    sender: str
+    to: str
+    subject: str
+    labels: list[str]
+    unread: bool
+
+
+@dataclass
+class Message(Summary):
+    cc: str = ""
+    body: str = ""
+    attachments: list[str] = field(default_factory=list)
+
+
+class _Text(HTMLParser):
+    """An HTML part as plain text: the words, no tags, scripts or styles."""
+
+    def __init__(self):
+        super().__init__()
+        self.parts: list[str] = []
+        self._skip = 0
+
+    def handle_starttag(self, tag, attrs):
+        if tag in ("script", "style", "head"):
+            self._skip += 1
+        elif tag in ("br", "p", "div", "tr", "li", "h1", "h2", "h3"):
+            self.parts.append("\n")
+
+    def handle_endtag(self, tag):
+        if tag in ("script", "style", "head") and self._skip:
+            self._skip -= 1
+
+    def handle_data(self, data):
+        if not self._skip:
+            self.parts.append(data)
+
+
+def html_to_text(html: str) -> str:
+    parser = _Text()
+    parser.feed(html)
+    text = "".join(parser.parts)
+    text = re.sub(r"[ \t\r\f\v]+", " ", text)
+    return re.sub(r"\n\s*\n+", "\n\n", text).strip()
+
+
+def body_text(msg: EmailMessage) -> tuple[str, list[str]]:
+    """The message's readable text (plain if it has it, else its HTML as text)
+    and the names of its attachments."""
+    attachments = [p.get_filename() or p.get_content_type() for p in msg.iter_attachments()] \
+        if msg.is_multipart() else []
+    part = msg.get_body(preferencelist=("plain", "html"))
+    if part is None:
+        return "", attachments
+    try:
+        content = part.get_content()
+    except (LookupError, UnicodeDecodeError):
+        payload = part.get_payload(decode=True)
+        content = payload.decode("utf-8", "replace") if isinstance(payload, bytes) else ""
+    if not isinstance(content, str):
+        return "", attachments
+    if part.get_content_type() == "text/html":
+        content = html_to_text(content)
+    return content.strip(), attachments
+
+
+def _quote(text: str) -> str:
+    """An IMAP quoted string."""
+    return '"' + text.replace("\\", "\\\\").replace('"', '\\"') + '"'
+
+
+_ALL = re.compile(rb'\((?P<flags>[^)]*)\) (?:"[^"]*"|NIL) (?P<name>.+)$')
+_META = {
+    "msgid": re.compile(rb"X-GM-MSGID (\d+)"),
+    "thrid": re.compile(rb"X-GM-THRID (\d+)"),
+}
+_FLAGS = re.compile(rb"FLAGS \(([^)]*)\)")
+_LABELS = re.compile(rb"X-GM-LABELS \(((?:[^()\"]|\"(?:[^\"\\]|\\.)*\")*)\)")
+_LABEL = re.compile(rb'"((?:[^"\\]|\\.)*)"|(\S+)')
+
+
+def all_mail(lines: list) -> str | None:
+    """The All Mail folder's name, from a LIST response, by its \\All flag,
+    quoted as the server sent it, ready to pass back."""
+    for line in lines:
+        if not isinstance(line, bytes):
+            continue
+        m = _ALL.match(line)
+        if m and b"\\all" in m["flags"].lower():
+            return m["name"].decode("utf-8", "replace")
+    return None
+
+
+def _labels(meta: bytes) -> list[str]:
+    m = _LABELS.search(meta)
+    if not m:
+        return []
+    out = []
+    for q, bare in _LABEL.findall(m.group(1)):
+        label = (q.replace(b'\\"', b'"').replace(b"\\\\", b"\\") if q else bare).decode("utf-8", "replace")
+        if label:
+            out.append(label.lstrip("\\"))
+    return out
+
+
+def _header(msg: EmailMessage, name: str) -> str:
+    try:
+        return str(msg.get(name, "") or "").strip()
+    except Exception:  # a malformed header must not cost the whole message
+        return ""
+
+
+def _date(msg: EmailMessage) -> datetime | None:
+    raw = _header(msg, "Date")
+    try:
+        return parsedate_to_datetime(raw) if raw else None
+    except (TypeError, ValueError):
+        return None
+
+
+def parse_fetch(data: list) -> list[tuple[bytes, bytes]]:
+    """imaplib's fetch response as (metadata, literal) pairs. Items the
+    server sent after the literal (`FLAGS (...))`) come as the next element,
+    and join the metadata."""
+    out = []
+    for i, item in enumerate(data):
+        if isinstance(item, tuple) and len(item) == 2:
+            after = data[i + 1] if i + 1 < len(data) and isinstance(data[i + 1], bytes) else b""
+            out.append((item[0] + b" " + after, item[1]))
+    return out
+
+
+def _summary(meta: bytes, raw: bytes, cls: type[Summary] = Summary, **extra) -> tuple[EmailMessage, Summary]:
+    msg = email.message_from_bytes(raw, policy=email.policy.default)
+    assert isinstance(msg, EmailMessage)
+    ids = {k: (m.group(1).decode() if (m := p.search(meta)) else "") for k, p in _META.items()}
+    flags = (f.group(1).decode() if (f := _FLAGS.search(meta)) else "").split()
+    return msg, cls(id=ids["msgid"], thread=ids["thrid"], date=_date(msg), sender=_header(msg, "From"),
+                    to=_header(msg, "To"), subject=_header(msg, "Subject"), labels=_labels(meta),
+                    unread="\\Seen" not in flags, **extra)
+
+
+@dataclass
+class Gmail:
+    address: str
+    password: str = field(repr=False)
+    host: str = HOST
+
+    @property
+    def configured(self) -> bool:
+        return bool(self.address and self.password)
+
+    def _open(self) -> ReadOnlyIMAP:
+        conn = ReadOnlyIMAP(self.host, timeout=TIMEOUT)
+        try:
+            conn.login(self.address, self.password)
+            typ, lines = conn.list()
+            folder = all_mail(lines or []) if typ == "OK" else None
+            if folder is None:
+                raise LookupError("no All Mail folder; is it shown in IMAP? (Gmail settings, Labels)")
+            typ, _ = conn.select(folder, readonly=True)  # EXAMINE
+            if typ != "OK":
+                raise LookupError("All Mail would not open")
+        except BaseException:
+            _close(conn)
+            raise
+        return conn
+
+    def _uids(self, conn: ReadOnlyIMAP, *criteria: str) -> list[bytes]:
+        typ, data = conn.uid("SEARCH", *criteria)
+        if typ != "OK" or not data or not data[0]:
+            return []
+        return data[0].split()
+
+    def _fetch(self, conn: ReadOnlyIMAP, uids: list[bytes], what: str) -> list[tuple[bytes, bytes]]:
+        if not uids:
+            return []
+        typ, data = conn.uid("FETCH", b",".join(uids).decode(), f"(X-GM-MSGID X-GM-THRID X-GM-LABELS FLAGS {what})")
+        return parse_fetch(data) if typ == "OK" else []
+
+    def search(self, query: str, limit: int = 10) -> list[Summary]:
+        """The newest `limit` messages matching a Gmail search, newest first."""
+        conn = self._open()
+        try:
+            # CHARSET UTF-8 with the query as a literal, so a name with an accent searches.
+            conn.literal = query.encode("utf-8")  # pyright: ignore[reportAttributeAccessIssue]
+            uids = self._uids(conn, "CHARSET", "UTF-8", "X-GM-RAW")
+            uids = sorted(uids, key=int)[-limit:]
+            heads = "BODY.PEEK[HEADER.FIELDS (FROM TO SUBJECT DATE)]"
+            out = [_summary(meta, raw)[1] for meta, raw in self._fetch(conn, uids, heads)]
+        finally:
+            _close(conn)
+        return sorted(out, key=lambda s: s.date.timestamp() if s.date else 0, reverse=True)
+
+    def _messages(self, conn: ReadOnlyIMAP, uids: list[bytes]) -> list[Message]:
+        out = []
+        for meta, raw in self._fetch(conn, uids, "BODY.PEEK[]"):
+            msg, m = _summary(meta, raw, Message)
+            assert isinstance(m, Message)
+            m.cc = _header(msg, "Cc")
+            m.body, m.attachments = body_text(msg)
+            out.append(m)
+        return sorted(out, key=lambda s: s.date.timestamp() if s.date else 0)
+
+    def read(self, message_id: str) -> Message | None:
+        """One message by its id, with its text."""
+        if not message_id.isdigit():
+            return None
+        conn = self._open()
+        try:
+            found = self._messages(conn, self._uids(conn, "X-GM-MSGID", message_id)[:1])
+        finally:
+            _close(conn)
+        return found[0] if found else None
+
+    def thread(self, message_id: str, limit: int = 20) -> list[Message]:
+        """Every message in the thread `message_id` belongs to, oldest first
+        (the newest `limit` of a longer one)."""
+        if not message_id.isdigit():
+            return []
+        conn = self._open()
+        try:
+            uids = self._uids(conn, "X-GM-MSGID", message_id)[:1]
+            meta = self._fetch(conn, uids, "BODY.PEEK[HEADER.FIELDS (DATE)]")
+            m = _META["thrid"].search(meta[0][0]) if meta else None
+            if not m:
+                return []
+            uids = sorted(self._uids(conn, "X-GM-THRID", m.group(1).decode()), key=int)[-limit:]
+            return self._messages(conn, uids)
+        finally:
+            _close(conn)
+
+
+def _close(conn: imaplib.IMAP4) -> None:
+    try:
+        conn.logout()
+    except Exception as e:  # the answer is already in hand; a failed goodbye costs nothing
+        logger.debug("gmail logout failed: %s", type(e).__name__)

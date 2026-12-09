@@ -37,6 +37,7 @@ from fulla.tools import (
 from fulla.tools.followups import FOLLOWUP_AGENT, WATCH_AGENT
 from fulla.tools.group_reminders import GROUP_REMINDER_AGENT
 from fulla.tools.mac_queue import MAC_TASK_AGENT
+from fulla.tools.mail import mail_tools
 from fulla.tools.public import MEETING_AGENT, MEETING_PREFIX, PUBLIC_AGENT
 from fulla.tools.web import READER_AGENT
 from fulla.untrusted import untrusted
@@ -431,6 +432,7 @@ LOOKING = frozenset({
     "mac_reminders_list", "mac_imessage_recent", "mac_imessage_unanswered", "mac_contacts_find",
     "mac_home_list",
     "where_is_owner",
+    "mail_search", "mail_read", "mail_thread",
 })
 MACHINE_LOOKING = ("_tmux_list", "_tmux_read", "_read_file", "_grep", "_glob")
 
@@ -1057,6 +1059,13 @@ def light_model(config: Config) -> str:
     return config.fulla.light_model or config.fulla.model
 
 
+def manager_allowed(config: Config) -> list[str]:
+    """The manager's own tools it may call: all of them, but the mail tools
+    only while Gmail is set up, so an unconnected mailbox costs no definitions."""
+    mail = set() if config.fulla.gmail else {t.name for t in mail_tools}
+    return [t.name for t in manager_tools if t.name not in mail]
+
+
 def build_agents(config: Config, directives: DirectiveStore, hosts: HostStore | None = None,
                  soul: Soul | None = None, groups: Iterable[GroupRecord] = (),
                  store: GroupStore | None = None) -> list[Agent]:
@@ -1070,7 +1079,7 @@ def build_agents(config: Config, directives: DirectiveStore, hosts: HostStore | 
         model=config.fulla.model,
         system_prompt=manager_prompt(config, directives, hosts, soul, store),
         tools=manager_tools,  # pyright: ignore[reportArgumentType]
-        allowed_tools=[t.name for t in manager_tools],
+        allowed_tools=manager_allowed(config),
         max_steps=30,
         context_window=50,
         # The one sub-agent: the reader, which holds the web tools so the
