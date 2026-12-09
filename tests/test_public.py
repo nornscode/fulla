@@ -190,7 +190,10 @@ def settle(env, answer):
     request(env)
     run = env.client.next_run
     if answer is not None:
-        env.client.events[run] = [("waiting_for_user", {"question": "?"}), ("user_response", {"content": answer})]
+        # As Norns records it: the answer is the `ask_human` call's result.
+        env.client.events[run] = [("waiting_for_user", {"question": "?", "tool_call_id": "t1"}),
+                                  ("tool_result", {"tool_call_id": "t1", "name": "ask_human",
+                                                   "content": answer, "is_error": False})]
     token = as_run(run)
     try:
         return pub.settle_meeting.handler()
