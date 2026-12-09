@@ -1,6 +1,7 @@
 """Fulla's tools. Each module holds its dependencies at module level, set once by init()."""
 
 from fulla import groupctx
+from fulla.gmail import Gmail
 from fulla.tools import calendar as calendar_mod
 from fulla.tools import clock, facts, mac_queue, reminders
 from fulla.tools import directives as directives_mod
@@ -15,6 +16,7 @@ from fulla.tools import groups as groups_mod
 from fulla.tools import imessage as imessage_mod
 from fulla.tools import location as location_mod
 from fulla.tools import machines as machines_mod
+from fulla.tools import mail as mail_mod
 from fulla.tools import messages as messages_mod
 from fulla.tools import people as people_mod
 from fulla.tools import public as public_mod
@@ -60,6 +62,7 @@ from fulla.tools.imessage import draft_imessage
 from fulla.tools.location import drop_place, forget_location, save_place, where_is_owner
 from fulla.tools.mac_queue import drop_mac_task, list_mac_queue, queue_for_mac
 from fulla.tools.machines import describe_machine, forget_machine, list_machines
+from fulla.tools.mail import mail_tools
 from fulla.tools.messages import send_message
 from fulla.tools.people import allow_group, allow_person, drop_group, drop_person, list_people
 from fulla.tools.public import (
@@ -108,6 +111,10 @@ manager_tools += [list_groups, set_group_tools, connect_group_source, disconnect
 # sources (group "me"), by the same rule: the scope comes from the run. The
 # owner's own Linear is theirs to edit, so the edit tools are always here.
 manager_tools += list(github_tools) + list(linear_tools) + list(linear_edit_tools)
+# The owner's Gmail, read-only (gmail.ReadOnlyIMAP). Owner-only by being the
+# manager's; allowlisted only when an address and app password are set
+# (`worker.build_agents`).
+manager_tools += list(mail_tools)
 followup_tools = [now, deliver_followup]
 # The sandbox watcher: the same delivery, plus Bubbo's two read tools,
 # allowlisted by name in `worker.build_agents` and held read-only by
@@ -173,6 +180,8 @@ def init(*, client, store, calendars, directives, feedback, gaps, soul, push_pro
     if hosts is not None:
         machines_mod.init(store=hosts, push_prompt=push_prompt)
     calendar_mod.init(calendars=calendars)
+    mail_mod.init(gmail=Gmail(config.fulla.gmail_address, config.fulla.gmail_app_password)
+                  if config.fulla.gmail else None)
     facts.init(store=store)
     reminders.init(client=client, api=api, data_dir=config.fulla.data_dir, timezone=config.fulla.timezone)
     mac_queue.init(client=client, data_dir=config.fulla.data_dir)

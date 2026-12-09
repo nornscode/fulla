@@ -78,6 +78,12 @@ fulla:
   # Fulla's own repository, owner/name. Connect it to "me" with a token and Fulla
   # reads its own code: what changed, whether a gap has shipped. Empty: Fulla is not told.
   repo: ${FULLA_REPO:-nornscode/fulla}
+  # The owner's Gmail, read-only over IMAP (docs/email.md): the address and a
+  # Google app password (myaccount.google.com/apppasswords; needs 2-Step
+  # Verification). Both empty: no mail tools. The password opens the whole
+  # mailbox, so keep it a Fly secret; Fulla's code only ever reads.
+  gmail_address: ${FULLA_GMAIL_ADDRESS:-}
+  gmail_app_password: ${FULLA_GMAIL_APP_PASSWORD:-}
   # The commit Fulla is running, set by the Dockerfile from CI's build arg. Empty: unknown.
   commit: ${FULLA_COMMIT:-}
 

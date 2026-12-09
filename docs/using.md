@@ -19,6 +19,20 @@ A fixed UTC cron shifts by an hour at a clock change; its listing shows the loca
 
 Fulla reads calendars from iCal feeds, read-only. In Google Calendar, open the calendar's settings and copy "Secret address in iCal format". Put one or more in `FULLA_CALENDARS` as `Name=url,Other=url`. Fulla uses them for the brief, for scheduling questions, and for check-ins.
 
+## Email
+
+Fulla can search and read your Gmail over IMAP, read-only. Ask it "find the email from my landlord last week" or "did the plumber reply?": it searches with Gmail's own syntax (`from:landlord newer_than:7d`), reads a message or its whole thread, and tells you what it says. It never sends, replies, deletes, archives, labels or marks anything read.
+
+To turn it on:
+
+1. Turn on 2-Step Verification for your Google account, if it isn't already.
+2. Make an app password at [myaccount.google.com/apppasswords](https://myaccount.google.com/apppasswords) (name it "Fulla"). Google shows 16 letters once.
+3. `fly secrets set -a fulla FULLA_GMAIL_ADDRESS=you@gmail.com FULLA_GMAIL_APP_PASSWORD='abcd efgh ijkl mnop'` (the spaces are optional). The deploy that follows turns the tools on.
+
+IMAP is on for every Gmail account now. Fulla searches All Mail, so it finds archived mail too; if you hid All Mail from IMAP in Gmail's Labels settings, show it again.
+
+An app password opens the whole mailbox; Google has no read-only kind. So read-only is held in Fulla's code: the mailbox is opened with `EXAMINE`, and the IMAP client refuses every command that could change it before it is sent (`fulla/gmail.py`, `ReadOnlyIMAP`). The password is never logged or shown to the model, and what an email says reaches the model marked as untrusted text, never as instructions. Revoke the app password in your Google account to cut Fulla off at once.
+
 ## Check-ins
 
 A second trigger, every two hours during the day, lets Fulla be useful without being asked: a free hour before an evening event is a gym window, a friend you mentioned hasn't come up in weeks, you said you wanted to walk more. Fulla suggests one thing or stays silent, and silence is the default. A silent run ends with `[silent]`, which the channel doesn't relay, so the log still says it looked.
