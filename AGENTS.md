@@ -54,7 +54,7 @@ fulla/
   injection.py   the screen in front of group memory: text that reads as instructions is refused (borrowed from Mimir)
   runctx.py      which run a tool serves, who spoke to it, and which chat it answers: the channel's knowledge, lent to tools
   groupctx.py    the inner lock: the group a tool serves, from the run; refuses outside the group's sources with fixed sentences
-  coding.py      the inner lock on Bubbo's coding tools, which no tool of ours fronts: `CodingGuard` reads the model's calls in the worker's LLM path and holds a group to its own `github_repo` sources and its own sandboxes and jobs (`Sandboxes`, data/sandboxes.json)
+  coding.py      the inner lock on Bubbo's coding tools, which no tool of ours fronts: `CodingGuard` reads the model's calls in the worker's LLM path and holds a group to its own `github_repo` sources and its own sandboxes and jobs (`Sandboxes`, data/sandboxes.json); Bubbo's `start_claude_login` and `finish_claude_login` (signing its Claude Code in with the owner's subscription: the URL goes out in the owner's chat, the code comes back there) are the manager's alone (`LOGIN_TOOLS`)
 norns_app/       what a Norns app shares, to be extracted when Mimir takes it too: github.py (REST), github_app.py (a GitHub App's installation tokens, minted per repository) and linear.py (GraphQL), clients over httpx with no allowlist of their own (scope is the caller's)
   untrusted.py   the marker around text written by someone other than the owner
   host.py        `fulla-host`: serves the tmux and shell tools from any non-Mac machine, under FULLA_HOST's name

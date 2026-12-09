@@ -144,11 +144,11 @@ def test_prompt_carries_the_map_and_the_rule(config, tmp_path):
 
 
 def test_manager_holds_the_coding_tools_but_this_worker_never_serves_them(tmp_path, config):
-    from fulla.worker import CODING_TOOLS
+    from fulla.worker import CODING_TOOLS, LOGIN_TOOLS
     hosts = HostStore(tmp_path / "hosts.json")
     manager = build_agents(config, DirectiveStore(Database.at(tmp_path)), hosts)[0]
-    assert set(CODING_TOOLS) <= set(manager.allowed_tools)
-    assert not set(CODING_TOOLS) & {t.name for t in manager_tools}
+    assert set(CODING_TOOLS + LOGIN_TOOLS) <= set(manager.allowed_tools)
+    assert not set(CODING_TOOLS + LOGIN_TOOLS) & {t.name for t in manager_tools}
     assert "Coding sandboxes, from the Bubbo worker" in capability_map("Robin", hosts)
     assert "Never wait on, poll or `schedule_followup` for a sandbox" in manager.system_prompt
     assert "with `pull_request` set to its number" in manager.system_prompt

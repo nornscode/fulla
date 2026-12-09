@@ -10,7 +10,7 @@ from pathlib import Path
 from norns import Agent
 
 from fulla import here, limits, shell, tmux
-from fulla.coding import CODING_TOOLS, WATCH_TOOLS
+from fulla.coding import CODING_TOOLS, LOGIN_TOOLS, WATCH_TOOLS
 from fulla.config import Config
 from fulla.directives import DirectiveStore
 from fulla.groups import CATALOGUE, OWNER_ID, GroupRecord, GroupStore, group_agent_name
@@ -1025,7 +1025,7 @@ def capability_map(owner: str, hosts: HostStore | None = None) -> str:
     lines.append(f"- Every machine, under its own prefix ({prefixes}): "
                  + ", ".join(n.removeprefix("<name>_") for n in tmux.tool_names("<name>") + shell.tool_names("<name>")))
     lines += ["", ("Coding sandboxes, from the Bubbo worker, in your list only while it is "
-                   "connected: " + ", ".join(CODING_TOOLS))]
+                   "connected: " + ", ".join(CODING_TOOLS + LOGIN_TOOLS))]
     lines += ["", "Hard limits, enforced in code:", limits.render(owner)]
     return "\n".join(lines)
 
@@ -1083,7 +1083,7 @@ def build_agents(config: Config, directives: DirectiveStore, hosts: HostStore | 
     # appear exactly when that machine is up. They are kept out of `tools` so this worker never advertises
     # or declares them; the Agent validates allowed_tools against its own tools
     # at construction, hence the assignment afterwards.
-    manager.allowed_tools = manager.allowed_tools + host_tool_names(hosts) + CODING_TOOLS  # pyright: ignore[reportOptionalOperand]
+    manager.allowed_tools = manager.allowed_tools + host_tool_names(hosts) + CODING_TOOLS + LOGIN_TOOLS  # pyright: ignore[reportOptionalOperand]
     mac_task = Agent(
         name=MAC_TASK_AGENT,
         model=mid_model(config),

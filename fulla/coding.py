@@ -21,6 +21,9 @@ from the run, and refuses before Norns ever dispatches one:
 - The sandbox watcher (`fulla-watch`) reads for the manager: only
   `get_environment` and `get_coding_task`, on what the manager may drive,
   and it claims nothing.
+- Signing Bubbo's Claude Code in with the owner's subscription
+  (`LOGIN_TOOLS`) is the manager's alone: it swaps the credential every
+  job runs on. A group, the watcher, or anyone else is refused.
 - Any other agent (the direct-chat social agent, the reader) is refused
   every coding call; their allowlists do not hold them anyway.
 
@@ -43,6 +46,9 @@ from fulla.groups import GROUP_AGENT_PREFIX, OWNER_ID, GroupStore
 CODING_TOOLS = ["provision_environment", "get_environment", "start_coding_agent",
                 "get_coding_task", "cancel_coding_task", "destroy_environment",
                 "open_pull_request"]
+# Also Bubbo's: sign its Claude Code in with the owner's subscription. The
+# manager's only, never on a group's allowlist.
+LOGIN_TOOLS = ["start_claude_login", "finish_claude_login"]
 PROVISION = "provision_environment"
 START = "start_coding_agent"
 ENVIRONMENT_TOOLS = frozenset({"get_environment", START, "destroy_environment", "open_pull_request"})
@@ -141,6 +147,8 @@ class CodingGuard:
         if not isinstance(args, dict):
             args = {}
         name = call["name"]
+        if name in LOGIN_TOOLS:
+            return None if scope == OWNER_ID else NOT_HERE
         group = None
         if scope != OWNER_ID:
             group = self.groups.get(scope) if self.groups is not None else None
@@ -169,7 +177,8 @@ class CodingGuard:
     def check(self, agent: str | None, messages: list[dict] | None, result: dict) -> dict:
         """The model's response for `agent`, with its coding calls let through,
         or replaced by the refusal when any one of them may not go."""
-        calls = [c for c in result.get("tool_calls") or [] if c.get("name") in CODING_TOOLS]
+        calls = [c for c in result.get("tool_calls") or []
+                 if c.get("name") in CODING_TOOLS or c.get("name") in LOGIN_TOOLS]
         if agent == self.watcher:
             # The manager's reads and nothing else, and no claims: it starts nothing.
             for call in calls:
