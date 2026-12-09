@@ -137,6 +137,16 @@ NOT_OURS = {
     confirm.CANCELLED: "Already cancelled.",
 }
 RUN_TERMINAL = {"completed", "failed", "error", "cancelled"}
+# What Norns fails a cancelled run with. Newer Norns says so in `error_code`;
+# older ones only in the message.
+CANCELLED_CODE = "cancelled"
+CANCELLED_ERROR = "Cancelled by user"
+
+
+def _cancelled(event: dict) -> bool:
+    """Whether a `run.failed` delivery is a cancel. Someone meant it (the owner
+    with a button, Fulla closing a reminder it replaced), so it is not news."""
+    return event.get("error_code") == CANCELLED_CODE or event.get("error") == CANCELLED_ERROR
 # A reaction never sends a card: it is too easy to leave by accident. These
 # on a card get a pointer to Send; cancel reactions (and 👎) are Cancel.
 CARD_APPROVE_REACTIONS = frozenset({"👍", "👌", "✅"})
@@ -1521,7 +1531,7 @@ class Channel:
         elif kind == "run.completed":
             self._relay(run_id, event.get("output"))
         elif kind == "run.failed":
-            self._relay(run_id, None, failed=event.get("error") or "failed")
+            self._relay(run_id, None, failed=event.get("error") or "failed", cancelled=_cancelled(event))
         if kind in ("run.completed", "run.failed") and self._is_manager(event.get("agent_id")):
             self._flush()
 
@@ -1613,7 +1623,8 @@ class Channel:
                 self.state.unstuck.remove(key)
                 self.state.save()
 
-    def _relay(self, run_id: int, output: str | None, *, failed: str | None = None) -> None:
+    def _relay(self, run_id: int, output: str | None, *, failed: str | None = None,
+               cancelled: bool = False) -> None:
         target = self._target(run_id)
         with self._lock:
             ended_parked = self.state.parked == run_id
@@ -1628,6 +1639,9 @@ class Channel:
             prompt = self.state.prompts.pop(str(run_id), None)
             self.state.origins.pop(str(run_id), None)
             self.state.save()
+        if cancelled:
+            logger.info("run %s was cancelled; not relayed", run_id)
+            return
         if failed is not None:
             self._send(target, f"Run {run_id} failed: {failed}. `nornsctl runs show {run_id}`.")
             return

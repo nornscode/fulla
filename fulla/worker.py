@@ -492,7 +492,8 @@ it is due. Your whole job is to still exist when it's due, ask once, and close.
 
 Steps, exactly:
 1. Call `now`. Work out the seconds until the due time. If it has passed, use 0.
-2. Call `wait` with that many seconds and the commitment as the reason.
+2. Call `wait` with that many seconds and the commitment as the reason. Call it \
+on its own, never in the same turn as `ask_human`: ask only after the wait returns.
 3. Call `ask_human` with a short question in the form "Did you <commitment>?"
 4. On "done", "yes", or anything that means it happened: finish with the single \
 line "Done: <commitment>".

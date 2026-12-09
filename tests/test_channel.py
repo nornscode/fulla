@@ -501,6 +501,27 @@ def test_failed_event_posts_a_pointer(tmp_path):
     assert tg.sent[0][0].startswith("Run 42 failed: LLM timed out")
 
 
+def test_a_cancelled_run_is_not_reported_as_a_failure(tmp_path):
+    # Fulla closed a reminder it had just replaced, and the owner was told
+    # "Run 1537 failed: Cancelled by user" (2026-12-09).
+    ch, tg, _ = make(tmp_path)
+    ch.handle_event(event("run.failed", 42, agent_id=REMINDER, conversation_id=50,
+                          error="Cancelled by user", error_code="cancelled"))
+    assert tg.sent == [] and 42 in ch.state.relayed
+    # An older Norns says it only in the message.
+    ch, tg, _ = make(tmp_path / "older")
+    ch.handle_event(event("run.failed", 42, agent_id=REMINDER, conversation_id=50, error="Cancelled by user"))
+    assert tg.sent == [] and 42 in ch.state.relayed
+
+
+def test_cancel_takes_the_working_message_down_quietly(tmp_path):
+    ch, tg, _ = make(tmp_path)
+    mid = say(ch)
+    ch.handle_event(event("run.failed", 9, error="Cancelled by user", error_code="cancelled"))
+    assert tg.deleted == [mid]
+    assert tg.sent == [WORKING]
+
+
 def test_reset_deletes_the_standing_conversation_and_forgets_its_id(tmp_path):
     ch, tg, client = make(tmp_path)
     assert ch._standing_conversation_id() == STANDING
