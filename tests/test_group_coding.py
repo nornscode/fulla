@@ -13,6 +13,7 @@ from fulla import runctx
 from fulla.coding import (
     A_GROUPS,
     CODING_TOOLS,
+    LOGIN_TOOLS,
     NOT_HERE,
     NOT_YOURS,
     REPO_NOT_HERE,
@@ -275,3 +276,14 @@ def test_the_watcher_reads_the_owners_sandboxes_and_changes_nothing(tmp_path):
             asked(call("get_environment", environment_id="env_w")))
     assert "env_w" not in json.loads((tmp_path / "sandboxes.json").read_text())["environments"]
 
+
+
+def test_only_the_manager_signs_claude_code_in(tmp_path, config):
+    g, testing, _ = guard(tmp_path)
+    for c in (call("start_claude_login"), call("finish_claude_login", code="abc#def")):
+        result = asked(c)
+        assert g.check("fulla", [], result) is result
+        for agent in (group_agent_name(testing), "fulla-watch", "fulla-social", None):
+            assert g.check(agent, [], asked(c))["content"] == NOT_HERE
+    # Never on a group's allowlist, coding on or not.
+    assert not set(LOGIN_TOOLS) & set(group_agent(config, testing).allowed_tools)
