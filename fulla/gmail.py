@@ -4,11 +4,10 @@ An app password opens the whole mailbox, so what Fulla may do is held here,
 in code. Reading opens the mailbox with EXAMINE through `ReadOnlyIMAP`, which
 refuses every command but the handful reading takes (no STORE, COPY, MOVE,
 APPEND, EXPUNGE, no SELECT) and any fetch that would mark a message read.
-Filing (archive, labels, read/unread, Trash) goes through `MailboxIMAP`, which
-adds only SELECT, a UID STORE of labels or of the \\Seen and \\Flagged flags,
-and a UID MOVE into Trash. Nothing can expunge, append, copy, create or
-delete a folder, or set \\Deleted, so nothing is ever gone for good: Trash
-keeps a message for 30 days. The password lives only
+Filing (archive, labels, read/unread) goes through `MailboxIMAP`, which
+adds only SELECT and a UID STORE of labels or of the \\Seen and \\Flagged
+flags. Nothing can move, expunge, append, copy, create or delete a folder,
+set \\Deleted, or label a message Trash or Spam, so nothing can delete mail. The password lives only
 in this object: it is not in its repr, never logged, and never in what a tool
 returns; a failure is reported by type alone.
 
@@ -58,7 +57,6 @@ class ReadOnlyIMAP(imaplib.IMAP4_SSL):
 
     allowed = _ALLOWED
     allowed_uid = _ALLOWED_UID
-    move_to: str | None = None  # the one folder a UID MOVE may go to (MailboxIMAP's Trash)
 
     def _command(self, name, *args):
         name = name.upper()
@@ -72,17 +70,15 @@ class ReadOnlyIMAP(imaplib.IMAP4_SSL):
                 raise Refused("a fetch that marks the message read")
             if sub == "STORE":
                 _check_store(args[2:])
-            if sub == "MOVE" and (self.move_to is None or len(args) != 3 or str(args[2]) != self.move_to):
-                raise Refused("a move anywhere but Trash")
         return super()._command(name, *args)  # pyright: ignore[reportAttributeAccessIssue]
 
 
 class MailboxIMAP(ReadOnlyIMAP):
-    """IMAP that can file mail as well as read it: SELECT, labels and the read
-    and star flags by UID STORE, and UID MOVE into Trash only (`move_to`)."""
+    """IMAP that can file mail as well as read it: SELECT, and labels and the
+    read and star flags by UID STORE. No MOVE, so no Trash."""
 
     allowed = _ALLOWED | {"SELECT"}
-    allowed_uid = _ALLOWED_UID | {"STORE", "MOVE"}
+    allowed_uid = _ALLOWED_UID | {"STORE"}
 
 
 def _check_store(args: tuple) -> None:
@@ -197,15 +193,10 @@ def all_mail(lines: list) -> str | None:
     return _special(lines, b"\\all")
 
 
-def trash(lines: list) -> str | None:
-    """The Trash folder's name, by its \\Trash flag, as `all_mail`."""
-    return _special(lines, b"\\trash")
-
-
 # Gmail's own labels, by the names the owner uses, as X-GM-LABELS spells them.
 SYSTEM_LABELS = {"inbox": "\\Inbox", "starred": "\\Starred", "important": "\\Important"}
-# Not labels a tool may set or clear: Trash goes through `trash`, and the rest
-# are Gmail's folders, not the owner's.
+# Not labels a tool may set or clear: \\Trash and \\Spam would delete by
+# another name, and the rest are Gmail's folders, not the owner's.
 _NOT_LABELS = frozenset({"trash", "bin", "spam", "junk", "sent", "sent mail", "draft", "drafts", "all mail",
                          "chats", "scheduled", "snoozed"})
 
@@ -291,8 +282,6 @@ class Gmail:
             folder = all_mail(lines or []) if typ == "OK" else None
             if folder is None:
                 raise LookupError("no All Mail folder; is it shown in IMAP? (Gmail settings, Labels)")
-            if write:
-                conn.move_to = trash(lines or [])
             typ, _ = conn.select(folder, readonly=not write)  # EXAMINE when only reading
             if typ != "OK":
                 raise LookupError("All Mail would not open")
@@ -376,18 +365,6 @@ class Gmail:
                 found[i] = uids[0]
         return found
 
-    def summaries(self, ids: list[str]) -> list[Summary]:
-        """Who sent each message and what it is about, for a card that asks
-        before anything changes."""
-        conn = self._open()
-        try:
-            found = self._find(conn, ids)
-            heads = "BODY.PEEK[HEADER.FIELDS (FROM TO SUBJECT DATE)]"
-            out = [_summary(meta, raw)[1] for meta, raw in self._fetch(conn, list(found.values()), heads)]
-        finally:
-            _close(conn)
-        return sorted(out, key=lambda s: s.date.timestamp() if s.date else 0, reverse=True)
-
     def change(self, ids: list[str], *, add_labels: Sequence[str] = (), remove_labels: Sequence[str] = (),
                add_flags: Sequence[str] = (), remove_flags: Sequence[str] = ()) -> list[str]:
         """Add and remove labels (`label_arg` names) and flags (\\Seen, \\Flagged)."""
@@ -404,21 +381,6 @@ class Gmail:
                         typ, _ = conn.uid("STORE", uidset, item, "(" + " ".join(values) + ")")
                         if typ != "OK":
                             raise LookupError("Gmail refused the change")
-        finally:
-            _close(conn)
-        return list(found)
-
-    def trash(self, ids: list[str]) -> list[str]:
-        """Move messages to Trash, where Gmail keeps them 30 days."""
-        conn = self._open(write=True)
-        try:
-            if conn.move_to is None:
-                raise LookupError("no Trash folder in IMAP")
-            found = self._find(conn, ids)
-            if found:
-                typ, _ = conn.uid("MOVE", b",".join(found.values()).decode(), conn.move_to)
-                if typ != "OK":
-                    raise LookupError("Gmail refused the move")
         finally:
             _close(conn)
         return list(found)
