@@ -28,6 +28,6 @@ uv run fulla-register-channel --url https://fulla.fly.dev --fly-app fulla
 
 It creates the run webhook and stores its secret on the app.
 
-To test: `GET /api/v1/tools` lists Fulla's tools while the worker is connected, and `GET https://fulla.fly.dev/` answers `{"ok": true}`. `POST /api/v1/run_webhooks/<id>/test` delivers a sample event and reports what the app answered. Send the bot a message and `fly logs` shows the update arrive and the run event.
+To test: `GET /api/v2/tools` lists Fulla's tools while the worker is connected, and `GET https://fulla.fly.dev/` answers `{"ok": true}`. `POST /api/v2/run_webhooks/<id>/test` delivers a sample event and reports what the app answered. Send the bot a message and `fly logs` shows the update arrive and the run event.
 
 Locally, `uv run fulla` runs the worker all the time and long-polls Telegram, with run events arriving over HTTP from the local Norns. Use a second bot for local dev: Telegram allows one of webhook or polling per bot, and production holds the webhook on the real one. `uv run fulla` deletes the webhook on whichever bot its token names, so never point it at the production token.

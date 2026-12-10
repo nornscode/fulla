@@ -84,7 +84,7 @@ def owner_started(origin: Origin) -> str | None:
 
 def run_origin(api, keep: int = 200) -> Origin:
     """The worker's answer to what started the current run: asked of Norns
-    once per run (`GET /api/v1/runs/<id>`), remembered, None when there is no
+    once per run (`GET /api/v2/runs/<id>`), remembered, None when there is no
     run or Norns would not say. `api` is a NornsApi."""
     from fulla.runctx import current_run_id
 

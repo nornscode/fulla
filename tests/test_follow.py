@@ -219,7 +219,7 @@ def test_the_client_probes_for_events_and_posts_them():
     assert api.supports_events() and api.supports_events()
     assert len(seen) == 1  # asked once
     assert api.post_event("owner.arrived", {"place": "gym"})["fired"] == [{"trigger_id": 1, "run_id": 2}]
-    assert seen[-1] == ("/api/v1/events", '{"event":"owner.arrived","payload":{"place":"gym"}}')
+    assert seen[-1] == ("/api/v2/events", '{"event":"owner.arrived","payload":{"place":"gym"}}')
 
     old = NornsApi("http://norns", "k")
     old._http = httpx.Client(base_url="http://norns",
@@ -229,7 +229,7 @@ def test_the_client_probes_for_events_and_posts_them():
 
 def test_triggers_parse_zones_and_events():
     from fulla.norns_api import _parse_trigger
-    t = _parse_trigger({"id": 1, "agent_id": 10, "name": "n", "cron": None, "message": "m", "kind": "event",
+    t = _parse_trigger({"id": 1, "subagent_id": 10, "name": "n", "cron": None, "message": "m", "kind": "event",
                         "event": "owner.left", "event_filter": {"place": "home"}, "timezone": "Etc/UTC"})
     assert (t.kind, t.event, t.event_filter) == ("event", "owner.left", {"place": "home"})
     assert schedule.describe(t, "America/Vancouver") == "when you leave home"

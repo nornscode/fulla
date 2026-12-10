@@ -163,7 +163,7 @@ def test_update_agent_keeps_the_rest_of_model_config():
 
     def handler(request: httpx.Request) -> httpx.Response:
         calls.append((request.method, request.url.path, json.loads(request.content or b"null")))
-        if request.method == "GET" and request.url.path == "/api/v1/agents":
+        if request.method == "GET" and request.url.path == "/api/v2/subagents":
             return httpx.Response(200, json={"data": [{"id": 4, "name": "fulla"}]})
         if request.method == "GET":
             return httpx.Response(200, json={"data": {"id": 4, "name": "fulla", "model_config": {
@@ -175,7 +175,7 @@ def test_update_agent_keeps_the_rest_of_model_config():
     api._http = httpx.Client(base_url="http://norns", transport=httpx.MockTransport(handler))
     api.update_agent("fulla", system_prompt="hi", allowed_tools=["now", "box_tmux_read"])
     method, path, body = calls[-1]
-    assert (method, path) == ("PUT", "/api/v1/agents/4")
+    assert (method, path) == ("PUT", "/api/v2/subagents/4")
     assert body == {"system_prompt": "hi", "model_config": {
         "mode": "conversation", "context_window": 50, "subagents": {"mode": "disabled"},
         "tools": {"mode": "allowlist", "allowed_tools": ["now", "box_tmux_read"]}}}

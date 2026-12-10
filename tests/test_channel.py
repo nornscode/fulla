@@ -81,7 +81,7 @@ def run(run_id, status, *, agent_id=MANAGER, trigger="message", output=None, que
 
 
 def event(kind, run_id, *, agent_id=MANAGER, conversation_id=STANDING, **extra):
-    return {"type": kind, "run_id": run_id, "agent_id": agent_id, "conversation_id": conversation_id,
+    return {"type": kind, "run_id": run_id, "subagent_id": agent_id, "conversation_id": conversation_id,
             "trigger_type": "message", "status": kind.split(".")[1], **extra}
 
 
@@ -675,7 +675,7 @@ def test_unreachable_norns_while_parked_is_not_taken_and_told_once(tmp_path):
 
 def test_norns_api_raises_busy_on_409():
     def handler(request):
-        if request.url.path == "/api/v1/agents":
+        if request.url.path == "/api/v2/subagents":
             return httpx.Response(200, json={"data": [{"id": 1, "name": "fulla"}]})
         return httpx.Response(409, json={"error": "agent is busy"})
 

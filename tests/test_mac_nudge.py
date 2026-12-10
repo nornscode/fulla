@@ -30,7 +30,7 @@ class FakeApi:
         return Agent(id={"fulla-mac-task": MAC_TASK, "fulla": 1}[name], name=name)
 
     def list_runs(self, limit=50, status=None, agent_id=None):
-        self.listed.append({"status": status, "agent_id": agent_id})
+        self.listed.append({"status": status, "subagent_id": agent_id})
         return self.runs
 
     def reply(self, run_id, answer):
@@ -51,7 +51,7 @@ def test_answers_each_parked_mac_task_once_tools_are_visible():
     assert api.replies == [(60, ANSWER), (64, ANSWER)]
     assert slept == [2.0, 2.0]  # waited for the catalog, then stopped waiting
     # Norns is asked for the parked Mac tasks, not the newest N runs.
-    assert api.listed == [{"status": "waiting", "agent_id": MAC_TASK}]
+    assert api.listed == [{"status": "waiting", "subagent_id": MAC_TASK}]
 
 
 def test_gives_up_quietly_when_tools_never_appear():
