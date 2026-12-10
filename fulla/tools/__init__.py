@@ -111,9 +111,10 @@ manager_tools += [list_groups, set_group_tools, connect_group_source, disconnect
 # sources (group "me"), by the same rule: the scope comes from the run. The
 # owner's own Linear is theirs to edit, so the edit tools are always here.
 manager_tools += list(github_tools) + list(linear_tools) + list(linear_edit_tools)
-# The owner's Gmail, read-only (gmail.ReadOnlyIMAP). Owner-only by being the
-# manager's; allowlisted only when an address and app password are set
-# (`worker.build_agents`).
+# The owner's Gmail: reading (gmail.ReadOnlyIMAP) and filing (MailboxIMAP;
+# Trash asks first, mail_cards.py). Owner-only by being the manager's;
+# allowlisted only when an address and app password are set
+# (`worker.build_agents`). Timers get the reading tools only (worker.LOOKING).
 manager_tools += list(mail_tools)
 followup_tools = [now, deliver_followup]
 # The sandbox watcher: the same delivery, plus Bubbo's two read tools,
@@ -181,7 +182,7 @@ def init(*, client, store, calendars, directives, feedback, gaps, soul, push_pro
         machines_mod.init(store=hosts, push_prompt=push_prompt)
     calendar_mod.init(calendars=calendars)
     mail_mod.init(gmail=Gmail(config.fulla.gmail_address, config.fulla.gmail_app_password)
-                  if config.fulla.gmail else None)
+                  if config.fulla.gmail else None, propose=propose)
     facts.init(store=store)
     reminders.init(client=client, api=api, data_dir=config.fulla.data_dir, timezone=config.fulla.timezone)
     mac_queue.init(client=client, data_dir=config.fulla.data_dir)
