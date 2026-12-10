@@ -610,6 +610,7 @@ or `launch_agent`: nobody will answer, and the manager is waiting on you.
 
 
 SOCIAL_AGENT = "fulla-social"
+GROUP_FAMILY = "fulla-group"  # every group's own agent, folded together on the dashboard
 
 SOCIAL_PROMPT = """\
 You are Fulla, {owner}'s personal manager, here in a side role: talking with \
@@ -777,6 +778,7 @@ def group_agent(config: Config, record: GroupRecord, facts: Sequence[dict] = ())
         context_window=30,
         subagents={"mode": "allowlist", "allowed_agents": [READER_AGENT],
                    "allow_list_agents": False, "max_depth": 1} if "web" in record.tools else {"mode": "disabled"},
+        family=GROUP_FAMILY,
     )
     if "coding" in record.tools:
         # Served by the Bubbo worker, never this one, so allowlisted after
@@ -785,6 +787,19 @@ def group_agent(config: Config, record: GroupRecord, facts: Sequence[dict] = ())
         # in front of them.
         agent.allowed_tools = agent.allowed_tools + CODING_TOOLS  # pyright: ignore[reportOptionalOperand]
     return agent
+
+
+def channels(config: Config, agents: Sequence[Agent]) -> dict[str, list[str]]:
+    """The ways in to Fulla, for the realm definition: each messenger the
+    owner configured reaches the manager, the friends' agent and every
+    group's agent; the website reaches the public agent."""
+    names = {a.name for a in agents}
+    chat = [n for n in (MANAGER_AGENT, SOCIAL_AGENT) if n in names]
+    chat += sorted(a.name for a in agents if a.family == GROUP_FAMILY)
+    ways = {messenger: chat for messenger in config.owners} if chat else {}
+    if PUBLIC_AGENT in names:
+        ways["web"] = [PUBLIC_AGENT]
+    return ways
 
 
 def group_agents(config: Config, groups: Iterable[GroupRecord], store: GroupStore | None = None) -> list[Agent]:

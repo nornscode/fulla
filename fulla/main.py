@@ -65,7 +65,7 @@ from fulla.telegram import Telegram
 from fulla.tools import group_reminders, mac_queue, public, reminders
 from fulla.tools.public import MEETING_AGENT
 from fulla.wake import ServingNorns, declare_agent
-from fulla.worker import build_agents, group_agents, manager_prompt
+from fulla.worker import build_agents, channels, group_agents, manager_prompt
 from norns_app.github_app import GitHubApp
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(name)s %(message)s")
@@ -287,11 +287,19 @@ def _run_worker(config: Config, agents, hosts: HostStore, coding, worker_id: str
     SIGINT or SIGTERM (a deploy, a restart) it drains: no new work, the
     tasks in hand finished and reported, then it returns. Without a
     `worker_id` the SDK takes NORNS_WORKER_ID or makes one up, so a local
-    run never answers to production's."""
+    run never answers to production's.
+
+    With NORNS_REALM set, the definitions go up as that realm's whole
+    definition, one versioned push with Fulla's ways in, and agents a
+    previous push declared that are gone now (a group no longer allowed)
+    are archived. Without it, each agent is upserted on its own."""
+    defined = agents()
+    realm = os.environ.get("NORNS_REALM", "").strip() or None
     ServingNorns(config.norns.runtime_url, api_key=config.norns.api_key, hosts=hosts.names,
                  coding=coding, owner=config.fulla.owner_name).run(
-        agents(), worker_id=worker_id,
-        shutdown_timeout=float(os.environ.get("NORNS_SHUTDOWN_TIMEOUT", "50")))
+        defined, worker_id=worker_id,
+        shutdown_timeout=float(os.environ.get("NORNS_SHUTDOWN_TIMEOUT", "50")),
+        realm=realm, channels=channels(config, defined) if realm else None)
 
 
 def main():

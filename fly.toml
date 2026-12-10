@@ -16,6 +16,7 @@ kill_timeout = '60s'
   NORNS_WORKER_ID = 'fulla'
   PORT = '9000'
   NORNS_SHUTDOWN_TIMEOUT = '50'
+  NORNS_REALM = 'fulla'
 
 [processes]
   app = 'fulla-serve'
