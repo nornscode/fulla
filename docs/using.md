@@ -21,7 +21,7 @@ Fulla reads calendars from iCal feeds, read-only. In Google Calendar, open the c
 
 ## Email
 
-Fulla can search and read your Gmail over IMAP, read-only. Ask it "find the email from my landlord last week" or "did the plumber reply?": it searches with Gmail's own syntax (`from:landlord newer_than:7d`), reads a message or its whole thread, and tells you what it says. It never sends, replies, deletes, archives, labels or marks anything read.
+Fulla can search, read and file your Gmail over IMAP. Ask it "find the email from my landlord last week" or "did the plumber reply?": it searches with Gmail's own syntax (`from:landlord newer_than:7d`), reads a message or its whole thread, and tells you what it says. Ask it to "archive the shipping notifications" or "label these Receipts" and it does: it can archive, add and remove labels (and star), and mark mail read or unread, at once. Deleting asks first: Fulla sends a card naming each message, and nothing moves to Trash until you choose Trash. It never sends or replies, and reading marks nothing read.
 
 To turn it on:
 
@@ -31,7 +31,7 @@ To turn it on:
 
 IMAP is on for every Gmail account now. Fulla searches All Mail, so it finds archived mail too; if you hid All Mail from IMAP in Gmail's Labels settings, show it again.
 
-An app password opens the whole mailbox; Google has no read-only kind. So read-only is held in Fulla's code: the mailbox is opened with `EXAMINE`, and the IMAP client refuses every command that could change it before it is sent (`fulla/gmail.py`, `ReadOnlyIMAP`). The password is never logged or shown to the model, and what an email says reaches the model marked as untrusted text, never as instructions. Revoke the app password in your Google account to cut Fulla off at once.
+An app password opens the whole mailbox; Google has no narrower kind. So what Fulla may do is held in its code (`fulla/gmail.py`): reading opens the mailbox with `EXAMINE` through `ReadOnlyIMAP`, which refuses every command that could change it before it is sent; filing goes through `MailboxIMAP`, which adds only label and read/star changes and a move into Trash. Nothing can expunge, so nothing is gone for good: Gmail keeps Trash for 30 days. Filing is the manager's alone: timers only read, and the public Fulla has no mail tools. The password is never logged or shown to the model, and what an email says reaches the model marked as untrusted text, never as instructions. Revoke the app password in your Google account to cut Fulla off at once.
 
 ## Check-ins
 

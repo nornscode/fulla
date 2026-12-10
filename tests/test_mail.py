@@ -8,11 +8,14 @@ from email.message import EmailMessage
 import pytest
 
 from fulla import gmail as gmail_mod
+from fulla import mail_cards
 from fulla.config import load_config
+from fulla.confirm import Confirmation
 from fulla.db import Database
 from fulla.directives import DirectiveStore
 from fulla.gmail import (
     Gmail,
+    MailboxIMAP,
     Message,
     ReadOnlyIMAP,
     Refused,
@@ -20,6 +23,7 @@ from fulla.gmail import (
     all_mail,
     body_text,
     html_to_text,
+    label_arg,
 )
 from fulla.tools import mail
 from fulla.untrusted import for_owner
@@ -221,3 +225,146 @@ def test_items_after_the_literal_still_count():
     (meta, literal), = gmail_mod.parse_fetch(data)
     _, s = gmail_mod._summary(meta, literal)
     assert (s.id, s.unread, s.labels) == ("5", False, ["Work"])
+
+
+# Filing: archive, labels, read/unread, Trash.
+
+TRASH = '"[Gmail]/Trash"'
+
+
+def _mailbox():
+    conn = MailboxIMAP.__new__(MailboxIMAP)
+    conn.move_to = TRASH
+    return conn
+
+
+@pytest.mark.parametrize("name, args", [
+    ("SELECT", ('"[Gmail]/All Mail"',)),
+    ("UID", ("STORE", "1,2", "-X-GM-LABELS", r"(\Inbox)")),
+    ("UID", ("STORE", "1", "+X-GM-LABELS", '("Receipts" \\Starred)')),
+    ("UID", ("STORE", "1", "+FLAGS", r"(\Seen)")),
+    ("UID", ("STORE", "1", "-FLAGS", r"(\Flagged)")),
+    ("UID", ("MOVE", "1,2", TRASH)),
+])
+def test_filing_goes_through(sent, name, args):
+    _mailbox()._command(name, *args)
+    assert sent == [(name, *args)]
+
+
+@pytest.mark.parametrize("name, args", [
+    ("EXPUNGE", ()),
+    ("APPEND", ("INBOX",)),
+    ("CREATE", ("x",)),
+    ("DELETE", ("x",)),
+    ("STORE", ("1", "+FLAGS", r"(\Deleted)")),
+    ("UID", ("STORE", "1", "+FLAGS", r"(\Deleted)")),
+    ("UID", ("STORE", "1", "+FLAGS", r"(\Seen \Deleted)")),
+    ("UID", ("STORE", "1", "FLAGS", r"(\Seen)")),
+    ("UID", ("STORE", "1", "+FLAGS", "()")),
+    ("UID", ("COPY", "1", TRASH)),
+    ("UID", ("MOVE", "1", '"[Gmail]/Spam"')),
+    ("UID", ("EXPUNGE", "1")),
+    ("UID", ("FETCH", "1", "(BODY[])")),
+])
+def test_filing_still_cannot_delete_for_good(sent, name, args):
+    with pytest.raises(Refused):
+        _mailbox()._command(name, *args)
+    assert sent == []
+
+
+def test_a_move_is_refused_until_trash_is_known(sent):
+    conn = MailboxIMAP.__new__(MailboxIMAP)
+    with pytest.raises(Refused):
+        conn._command("UID", "MOVE", "1", TRASH)
+
+
+def test_trash_is_found_by_its_flag():
+    lines = [b'(\\HasNoChildren) "/" "INBOX"', b'(\\HasNoChildren \\Trash) "/" "[Google Mail]/Papierkorb"']
+    assert gmail_mod.trash(lines) == '"[Google Mail]/Papierkorb"'
+
+
+@pytest.mark.parametrize("name, arg", [("Inbox", "\\Inbox"), ("starred", "\\Starred"),
+                                       ("Work/Clients", '"Work/Clients"')])
+def test_label_names(name, arg):
+    assert label_arg(name) == arg
+
+
+@pytest.mark.parametrize("name", ["Trash", "spam", "Sent", "\\Draft", "[Gmail]/Trash", "Café", ""])
+def test_labels_a_tool_may_not_touch(name):
+    with pytest.raises(ValueError):
+        label_arg(name)
+
+
+class FilingGmail(FakeGmail):
+    def __init__(self):
+        super().__init__()
+        self.changes = []
+        self.trashed = []
+
+    def change(self, ids, **change):
+        self.changes.append((ids, change))
+        return [i for i in ids if i == "17"]
+
+    def summaries(self, ids):
+        return [s for s in self.search("x", 10) if s.id in ids]
+
+    def trash(self, ids):
+        self.trashed.append(ids)
+        return [i for i in ids if i == "17"]
+
+
+@pytest.fixture
+def filing():
+    from fulla import here
+    here.init(home="America/Toronto")
+    g = FilingGmail()
+    proposed = []
+    mail.init(gmail=g, propose=lambda kind, payload: proposed.append((kind, payload)))  # pyright: ignore[reportArgumentType]
+    yield g, proposed
+    mail.init(gmail=None)
+
+
+def test_archive_takes_mail_out_of_the_inbox(filing):
+    g, _ = filing
+    out = mail.mail_archive.handler("17, 18 17")
+    assert g.changes == [(["17", "18"], {"remove_labels": ["inbox"]})]
+    assert out == "Archived 1 message. No message with id 18."
+
+
+def test_labels_and_read(filing):
+    g, _ = filing
+    mail.mail_label.handler("17", add="Receipts, starred", remove="inbox")
+    mail.mail_mark_read.handler("17", read=False)
+    assert g.changes == [(["17"], {"add_labels": ["Receipts", "starred"], "remove_labels": ["inbox"]}),
+                         (["17"], {"remove_flags": ["\\Seen"]})]
+    assert mail.mail_label.handler("17", add="Trash").startswith("Refused")
+    assert len(g.changes) == 2
+
+
+def test_trash_asks_the_owner_and_moves_nothing(filing):
+    g, proposed = filing
+    out = mail.mail_trash.handler("17 99", why="Old newsletters")
+    assert g.trashed == []
+    (kind, payload), = proposed
+    assert kind == mail_cards.KIND and payload["why"] == "Old newsletters"
+    assert [m["id"] for m in payload["messages"]] == ["17"]
+    assert "Nothing moves until they choose Trash" in out and "99" in out
+    card = mail_cards.render(payload)
+    assert card.startswith("Move 1 email to Trash?") and "Landlord" in card
+
+
+def test_the_owners_trash_moves_them(filing):
+    g, proposed = filing
+    mail.mail_trash.handler("17")
+    conf = Confirmation(id="c", kind=mail_cards.KIND, payload=proposed[0][1], digest="d")
+    approval = mail_cards.kind(mail.current).approve(conf)  # pyright: ignore[reportOptionalCall]
+    assert g.trashed == [["17"]] and approval.note == "Moved 1 to Trash."
+
+
+def test_filing_is_for_the_manager_only_and_not_on_timers(monkeypatch, tmp_path):
+    from fulla.worker import LOOKING
+    names = {t.name for t in mail.mail_file_tools}
+    assert not names & LOOKING
+    agents = build_agents(_config(monkeypatch, "me@gmail.com", PASSWORD), DirectiveStore(Database.at(tmp_path)))
+    for agent in agents[1:]:
+        assert not names & {t.name for t in agent.tools}
