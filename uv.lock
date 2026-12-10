@@ -798,7 +798,7 @@ requires-dist = [
     { name = "cryptography", specifier = ">=43" },
     { name = "httpx", specifier = ">=0.28" },
     { name = "icalendar", specifier = ">=6" },
-    { name = "norns-sdk", specifier = ">=0.11.2" },
+    { name = "norns-sdk", specifier = ">=0.12.0" },
     { name = "pyright", marker = "extra == 'dev'", specifier = ">=1.1.414" },
     { name = "pytest", marker = "extra == 'dev'", specifier = ">=8.0" },
     { name = "pyyaml", specifier = ">=6.0" },
@@ -1462,16 +1462,16 @@ wheels = [
 
 [[package]]
 name = "norns-sdk"
-version = "0.11.2"
+version = "0.12.0"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "httpx" },
     { name = "litellm" },
     { name = "websockets" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/ec/20/6427f3ad50cd39a2a38c3773276f7b31c06e851e89db69d9f2f6255dbc20/norns_sdk-0.11.2.tar.gz", hash = "sha256:f2e7e5bbdb0e90f9ef50da2b446bc7f953dd9e9a48e234fcf0460e37853a7d33", size = 206242, upload-time = "2026-11-06T18:49:20.206Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/e0/ff/be2e82cc84728a401650b7eed76dfc71213d1312f6918c69a2bb707bc88f/norns_sdk-0.12.0.tar.gz", hash = "sha256:e8b8da9795d9454df1dacff9eb2d777af6d57365b4c15c13c994a7c0c7f66792", size = 213132, upload-time = "2026-12-10T17:42:20.491Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/43/69/03f8468d2aca5c2ae3bd999499fa92c64261e6d19a02999d67726eeb162b/norns_sdk-0.11.2-py3-none-any.whl", hash = "sha256:7f9ebc0a6fc50820770b2783100339e1a9f97efc56f377322b65e7d8732ecf79", size = 27560, upload-time = "2026-11-06T18:49:19.007Z" },
+    { url = "https://files.pythonhosted.org/packages/09/7d/680977ecf0dd1b29e82adebbcf5e423f89673254406d4e45ff0507933d14/norns_sdk-0.12.0-py3-none-any.whl", hash = "sha256:e77fd40c9236f5ab572d0cb99b233048f5260c15604ebeebb08bae80506abc6e", size = 30859, upload-time = "2026-12-10T17:42:19.3Z" },
 ]
 
 [[package]]
