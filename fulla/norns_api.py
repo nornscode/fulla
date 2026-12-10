@@ -258,19 +258,23 @@ class NornsApi:
         wait: bool = False,
         timeout: float = 30,
         interject: bool = False,
+        source: str | None = None,
     ) -> MessageResult:
         """Send a message. With wait=True, poll until the run finishes or parks on
         a question; raise TimeoutError if it does neither in time. Raise Busy if
         the conversation is in the middle of a run, unless `interject`: then
         Norns takes the message into that run before its next model call (or
         makes it the next run's message, if the run ends first), and the
-        result names the run under way."""
+        result names the run under way. `source` ("signal", "web") is recorded
+        as where the run came from."""
         agent_id = self.get_agent(agent).id
         body: dict = {"content": content}
         if conversation_key is not None:
             body["conversation_key"] = conversation_key
         if interject:
             body["interject"] = True
+        if source:
+            body["source"] = source
         resp = self._http.post(f"/api/v1/agents/{agent_id}/messages", json=body)
         if resp.status_code == 409:
             raise Busy(resp.text)

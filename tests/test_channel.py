@@ -99,6 +99,7 @@ class FakeClient:
     events: dict = field(default_factory=dict)  # run_id -> its newest event type
     agents: list = field(default_factory=list)  # Agents beyond the fixed seven, such as a group's own
     refuse_agents: set = field(default_factory=set)  # name prefixes send_message answers 404 for
+    sources: list = field(default_factory=list)  # the source each send_message named
 
     def last_event_type(self, run_id):
         return self.events.get(run_id, "llm_request")
@@ -140,7 +141,8 @@ class FakeClient:
         self.replies.append((run_id, answer))
 
     def send_message(self, agent, content, *, conversation_key=None, wait=False, timeout=30,
-                     interject=False):
+                     interject=False, source=None):
+        self.sources.append(source)
         if self.in_flight is not None and interject:
             self.messages.append((agent, content, conversation_key, wait))
             return MessageResult(run_id=self.in_flight, status="accepted", output=None)
@@ -375,6 +377,12 @@ def test_plain_text_is_sent_and_shown_as_working(tmp_path):
     assert tg.sent == [WORKING]  # the reply itself comes back as a run.completed event
     assert tg.actions == ["typing"]
     assert ch.state.working == {"9": wref(mid)}
+
+
+def test_a_run_records_the_messenger_it_came_from(tmp_path):
+    ch, _, client = make(tmp_path)
+    ch.handle(Inbound(kind="text", user_id=7, chat_id=7, text="milk", message_id=501))
+    assert client.sources == ["telegram"]
 
 
 def test_a_message_delivered_twice_is_handled_once(tmp_path):

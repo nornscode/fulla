@@ -172,6 +172,12 @@ GROUP_CONTEXT_AGE = 2 * 3600.0
 GROUP_LINE_MAX = 300
 
 
+def _transport(address: str | None) -> str | None:
+    """The messenger of an address ("signal:+1555…" → "signal"), recorded in
+    Norns as the source of the run it starts."""
+    return address.split(":", 1)[0] if address else None
+
+
 class NotTaken(Exception):
     """An owner message Norns could not be reached for. Whatever delivered it
     (Telegram's webhook, the Signal forwarder) should deliver it again; the
@@ -845,7 +851,8 @@ class Channel:
         try:
             try:
                 result = self.client.send_message(agent, "\n\n".join(bodies),
-                                                  conversation_key=f"{SOCIAL_KEY}{address}")
+                                                  conversation_key=f"{SOCIAL_KEY}{address}",
+                                                  source=_transport(address))
             except Busy:
                 raise
             except Exception:
@@ -857,7 +864,8 @@ class Channel:
                 logger.exception("send_message to %s failed; falling back to %s", agent, self.social_agent)
                 agent = self.social_agent
                 result = self.client.send_message(agent, "\n\n".join(bodies),
-                                                  conversation_key=f"{SOCIAL_KEY}{address}")
+                                                  conversation_key=f"{SOCIAL_KEY}{address}",
+                                                  source=_transport(address))
         except Busy:
             with self._lock:
                 self.state.social_pending.setdefault(address, []).extend(bodies)
@@ -1288,7 +1296,8 @@ class Channel:
             return self._flush(from_owner=True)
         try:
             result = self.client.send_message(
-                self.manager_agent, text, conversation_key=self.conversation_key)
+                self.manager_agent, text, conversation_key=self.conversation_key,
+                source=_transport(origin))
         except Exception as e:
             # The answer to the parked question has nowhere to wait: it is
             # not kept, so the messenger must bring it again. Say so once.
@@ -1342,7 +1351,7 @@ class Channel:
             try:
                 result = self.client.send_message(
                     self.manager_agent, "\n\n".join(batch), conversation_key=self.conversation_key,
-                    interject=True)
+                    interject=True, source=_transport(origin))
             except Busy:
                 with self._lock:
                     tell = not self.state.queued_told
