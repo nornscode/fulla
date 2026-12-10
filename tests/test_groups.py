@@ -111,7 +111,7 @@ class FakeClient:
     cancelled: list = field(default_factory=list)
     next_run: int = 70
 
-    def send_message(self, agent, content, *, conversation_key=None, wait=False, timeout=30, interject=False):
+    def send_message(self, agent, content, *, conversation_key=None, wait=False, timeout=30, interject=False, source=None):
         self.messages.append((agent, content, conversation_key))
         return MessageResult(run_id=self.next_run, status="accepted", output=None)
 

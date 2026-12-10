@@ -29,7 +29,7 @@ class Client(FakeClient):
     def tool_names(self):
         return self.tools
 
-    def send_message(self, agent, content, *, conversation_key=None, wait=False, timeout=30, interject=False):
+    def send_message(self, agent, content, *, conversation_key=None, wait=False, timeout=30, interject=False, source=None):
         self.messages.append((agent, content, conversation_key, wait))
         self.next_run += 1
         return MessageResult(run_id=self.next_run, status="accepted", output=None)
