@@ -8,7 +8,7 @@ from norns import Norns
 from fulla.wake import ServingNorns, in_stable_order, with_turn_note
 from fulla.worker import turn_note
 
-MANAGER_PROMPT = "You are Fulla. ... `mac_things_add` for Things ..."
+MANAGER_PROMPT = "You are pls. ... `mac_things_add` for Things ..."
 TOOLS = [{"name": "now"}, {"name": "mac_things_add"}, {"name": "ask_human"}, {"name": "mac_notify"}]
 
 

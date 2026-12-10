@@ -1,13 +1,13 @@
-"""Who, besides the owner, may talk to Fulla, and where.
+"""Who, besides the owner, may talk to pls, and where.
 
-Fulla's first rule is that it never acts in public. This store is the one
+pls's first rule is that it never acts in public. This store is the one
 exception the owner can open: a list of people, each with their ids on the
 messengers, and a list of groups the owner has let it speak in. Everyone
 and everywhere else is dropped at the door. The owner changes the lists from
 chat (`allow_person`, `allow_group` and the rest in tools/people.py); a group
-gets on the list by the owner adding Fulla to it and answering its private
+gets on the list by the owner adding pls to it and answering its private
 question about it, and a person the owner has not listed who addresses it
-in an allowed group gets the same treatment: Fulla asks the owner once, and
+in an allowed group gets the same treatment: pls asks the owner once, and
 remembers the answer either way.
 
 A person may go by several ids on one messenger: Signal shows a sender's
@@ -35,7 +35,7 @@ class Person:
     allowed: bool = True  # False: the owner said no (or has not answered yet; see `asked`)
     asked: str = ""  # ref of the private question to the owner about this person, "" if never asked
     added_at: str = ""
-    id: str = ""  # Fulla's own short id, stable while names and messenger ids change
+    id: str = ""  # pls's own short id, stable while names and messenger ids change
 
     def has(self, transport: str, user_id) -> bool:
         return str(user_id) in self.ids.get(transport, [])
@@ -239,7 +239,7 @@ class PeopleStore:
         return None
 
     def remember_group(self, address: str, name: str) -> Group:
-        """A group Fulla was added to, not yet allowed. Idempotent."""
+        """A group pls was added to, not yet allowed. Idempotent."""
         self._load()
         group = self.group(address)
         if group is None:

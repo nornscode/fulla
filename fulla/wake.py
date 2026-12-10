@@ -1,5 +1,5 @@
-"""Fulla's worker: the SDK worker, connected for as long as the process runs,
-with what Fulla adds to each call (`ServingNorns`): what is withheld from
+"""pls's worker: the SDK worker, connected for as long as the process runs,
+with what pls adds to each call (`ServingNorns`): what is withheld from
 whom, the per-turn note, the run's context for tools, the coding guard.
 
 It joins once, at start, when the SDK upserts every agent definition from
@@ -50,7 +50,7 @@ WITHHELD = {
     # and a manager parked on `wait` refuses every owner message as busy.
     MANAGER_AGENT: frozenset({"wait"}),
     READER_AGENT: frozenset({"ask_human", "wait", "launch_agent", "list_agents"}),
-    # The public Fulla asks the visitor in its reply; the gateway shows no
+    # The public pls asks the visitor in its reply; the gateway shows no
     # questions, and a sleeping run would hold the visitor's chat busy. It
     # never sees runs either: `list_runs` and `inspect_run` reach the whole
     # tenant, the owner's own conversations included.
@@ -221,7 +221,7 @@ def declare_agent(url: str, api_key: str, agent) -> None:
 
 
 class ServingNorns(Norns):
-    """The SDK worker as Fulla runs it. It appends the manager's per-turn note
+    """The SDK worker as pls runs it. It appends the manager's per-turn note
     and, on a scheduled turn, that turn's instructions (see `with_turn_note`), keeps
     the built-ins in `WITHHELD` from the agents they are withheld from, and,
     with `coding`, holds every Bubbo call the model makes to its scope

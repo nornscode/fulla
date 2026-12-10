@@ -1,4 +1,4 @@
-"""A group's memory: facts its members ask Fulla to keep, kept under
+"""A group's memory: facts its members ask pls to keep, kept under
 that group's id (`fulla.db`, `group_facts`), through the injection screen, and read back inside the
 untrusted marker. Bound to the run's group (`groupctx`); a direct chat has
 no memory."""

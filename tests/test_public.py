@@ -1,4 +1,4 @@
-"""The public Fulla: strangers on the owner's site. Its wall is the allowlist;
+"""The public pls: strangers on the owner's site. Its wall is the allowlist;
 who the visitor is comes from the run; meetings are decided by the owner's
 answer in the run's own log, never by the model."""
 

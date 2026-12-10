@@ -1,4 +1,4 @@
-"""Who Fulla is, read and rewritten from chat, and pushed into the prompt at once."""
+"""Who pls is, read and rewritten from chat, and pushed into the prompt at once."""
 
 # Module state is set by init() before any tool runs; it is None only before then.
 # pyright: reportOptionalMemberAccess=false, reportOptionalCall=false

@@ -1,5 +1,5 @@
 """Following the owner: the zone at a point, timers that keep local time, and
-the events Fulla posts to Norns when the phone moves."""
+the events pls posts to Norns when the phone moves."""
 
 from datetime import UTC, datetime, timedelta
 

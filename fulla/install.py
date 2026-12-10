@@ -1,13 +1,13 @@
 """`fulla-mac install` and `fulla-host install`: a machine worker set up from a
 checkout in one command.
 
-A machine needs the worker, a few values (the Norns URL and key, Fulla's URL,
-which tmux sessions Fulla may reach, and on a non-Mac machine its name) and a
+A machine needs the worker, a few values (the Norns URL and key, pls's URL,
+which tmux sessions pls may reach, and on a non-Mac machine its name) and a
 service that keeps the worker up and pulls `main` hourly. This asks for the
 values it was not given as flags, writes them to ~/.config/fulla/<kind>.env,
 renders the launchd plists (Mac) or the systemd user units (anything else)
 from the templates in launchd/ and systemd/, and starts them. On the Mac it
-first builds Fulla's own Python and venv (launchd/mac-python.sh), since the
+first builds pls's own Python and venv (launchd/mac-python.sh), since the
 macOS permissions go to that binary and nothing else; the grant itself is the
 owner's, in System Settings, and the last thing printed says which binary.
 
@@ -88,11 +88,11 @@ def default_host_name() -> str:
 MAC_OPTIONAL = (
     ("FULLA_MAC_APPS", "# Apps AppleScript may address. Default: Things3,Reminders,Notes,Calendar",
      "Things3,Reminders,Notes,Calendar,Messages"),
-    ("FULLA_IMESSAGE_ALLOW", "# Who Fulla may iMessage, as Name=handle pairs. Empty means sending is off.",
+    ("FULLA_IMESSAGE_ALLOW", "# Who pls may iMessage, as Name=handle pairs. Empty means sending is off.",
      "Jane=+16475550100,Mom=mom@icloud.com"),
     ("FULLA_REMINDERS_LIST", "# Default list for mac_reminders_create.", "Reminders"),
     ("FULLA_MAC_HOME_FOLDER",
-     "# The Shortcuts folder whose shortcuts Fulla may run for the home. Default: Fulla Home", "Fulla Home"),
+     "# The Shortcuts folder whose shortcuts pls may run for the home. Default: Fulla Home", "Fulla Home"),
 )
 
 
@@ -125,14 +125,14 @@ def render_env(kind: str, v: Values) -> str:
     """The env file: the values asked for, and the optional ones as comments
     with their defaults, so the file says what else can be set."""
     lines = [
-        (f"# Fulla's {'Mac' if kind == 'mac' else 'host'} worker, written by `fulla-{kind} install`; "
+        (f"# pls's {'Mac' if kind == 'mac' else 'host'} worker, written by `fulla-{kind} install`; "
          "run it again to change a value."),
         "",
         "# The hosted Norns runtime, by its public URL, and the same key the Fly app uses.",
         f"NORNS_URL={v.norns_url}",
         f"NORNS_API_KEY={v.norns_api_key}",
         "",
-        "# The Fly app, so the worker can announce itself and Fulla learns this machine exists.",
+        "# The Fly app, so the worker can announce itself and pls learns this machine exists.",
         f"FULLA_URL={v.fulla_url}",
         "",
     ]
@@ -143,11 +143,11 @@ def render_env(kind: str, v: Values) -> str:
             "",
         ]
     lines += [
-        "# tmux sessions Fulla may read and type into, by name, or * for all of them.",
+        "# tmux sessions pls may read and type into, by name, or * for all of them.",
         "# Typing into a shell runs commands, so this is empty (off) by default.",
         f"FULLA_TMUX_SESSIONS={_quote(v.tmux_sessions)}",
         "",
-        "# 1 gives Fulla a shell and the files on this machine, as this user: <name>_exec,",
+        "# 1 gives pls a shell and the files on this machine, as this user: <name>_exec,",
         "# <name>_read_file and the rest. Empty means off, and the tools refuse.",
         f"FULLA_SHELL={'1' if v.shell else ''}",
         "",
@@ -192,7 +192,7 @@ def _write(path: Path, text: str, mode: int | None = None) -> None:
 
 
 def install_mac(v: Values, *, repo: Path = REPO, run=subprocess.run, out=print, sleep=time.sleep) -> Path:
-    """Build Fulla's own Python, write the env file and both plists, (re)load
+    """Build pls's own Python, write the env file and both plists, (re)load
     them, and say which binary to grant. Returns the env file's path."""
     run(["sh", str(repo / "launchd" / "mac-python.sh")], check=True, cwd=repo)
     env_file = env_path("mac")
@@ -275,20 +275,20 @@ def gather(kind: str, args: argparse.Namespace, *, repo: Path = REPO, interactiv
         # Optional, so an absent flag with no terminal means what was set before, or nothing.
         sessions = had.get("FULLA_TMUX_SESSIONS", "")
         if interactive:
-            sessions = _ask("tmux sessions Fulla may reach (comma-separated, empty for none)",
+            sessions = _ask("tmux sessions pls may reach (comma-separated, empty for none)",
                             sessions, interactive=True)
     shell = args.shell
     if shell is None:
         shell = had.get("FULLA_SHELL", "").strip().lower() in ("1", "true", "yes", "on")
         if interactive:
-            answer = _ask("give Fulla a shell and the files on this machine, as this user? (y/n)",
+            answer = _ask("give pls a shell and the files on this machine, as this user? (y/n)",
                           "y" if shell else "n", interactive=True)
             shell = answer.strip().lower() in ("y", "yes", "1", "true", "on")
     v = Values(
         norns_url=args.norns_url or _ask("Norns URL", had.get("NORNS_URL", ""), interactive=interactive),  # pyright: ignore[reportArgumentType]
         norns_api_key=args.norns_api_key
         or _ask("Norns API key", had.get("NORNS_API_KEY", ""), secret=True, interactive=interactive),  # pyright: ignore[reportArgumentType]
-        fulla_url=args.fulla_url or _ask("Fulla's URL", had.get("FULLA_URL", ""), interactive=interactive),  # pyright: ignore[reportArgumentType]
+        fulla_url=args.fulla_url or _ask("pls's URL", had.get("FULLA_URL", ""), interactive=interactive),  # pyright: ignore[reportArgumentType]
         tmux_sessions=sessions,
         shell=shell,
         machine_id=had.get("FULLA_MACHINE_ID", "").strip() or uuid.uuid4().hex[:16],
@@ -301,7 +301,7 @@ def gather(kind: str, args: argparse.Namespace, *, repo: Path = REPO, interactiv
             raise SystemExit(f"{v.host!r} is not a host name: lowercase letters and digits, starting with a letter.")
         if v.host == "mac":
             raise SystemExit("mac is the Mac worker's name; run fulla-mac install there instead.")
-    for name, value in (("Norns URL", v.norns_url), ("Fulla's URL", v.fulla_url)):
+    for name, value in (("Norns URL", v.norns_url), ("pls's URL", v.fulla_url)):
         if not value.startswith(("http://", "https://")):
             raise SystemExit(f"{name} must start with http:// or https://, not {value!r}.")
     if not v.norns_api_key:
@@ -311,13 +311,13 @@ def gather(kind: str, args: argparse.Namespace, *, repo: Path = REPO, interactiv
 
 def parser(kind: str) -> argparse.ArgumentParser:
     p = argparse.ArgumentParser(prog=f"fulla-{kind} install",
-                                description=f"Set up Fulla's {kind} worker from this checkout.")
+                                description=f"Set up pls's {kind} worker from this checkout.")
     p.add_argument("--norns-url", help="the hosted Norns runtime")
     p.add_argument("--norns-api-key", help="its API key (prompted for, hidden, when not given)")
     p.add_argument("--fulla-url", help="the Fly app, e.g. https://fulla.fly.dev")
-    p.add_argument("--tmux-sessions", help="sessions Fulla may reach, comma-separated; empty for none")
+    p.add_argument("--tmux-sessions", help="sessions pls may reach, comma-separated; empty for none")
     p.add_argument("--shell", dest="shell", action="store_true", default=None,
-                   help="give Fulla a shell and the files on this machine, as this user")
+                   help="give pls a shell and the files on this machine, as this user")
     p.add_argument("--no-shell", dest="shell", action="store_false", help="keep the shell off")
     if kind == "host":
         p.add_argument("--host", help="this machine's name, lowercase letters and digits")

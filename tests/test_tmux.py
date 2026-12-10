@@ -75,7 +75,7 @@ def test_list_shows_only_allowed_sessions(box):
     allow[:] = ["*"]
     assert "secrets:0.0*  pass  gpg  /home/me" in tools["box_tmux_list"].handler()
     allow[:] = ["nothing"]
-    assert tools["box_tmux_list"].handler() == "No tmux sessions Fulla may use are running on box."
+    assert tools["box_tmux_list"].handler() == "No tmux sessions pls may use are running on box."
 
 
 def test_everything_is_refused_when_off(box):
@@ -95,7 +95,7 @@ def test_read_checks_the_resolved_session(box):
         ("capture-pane", "-p", "-e", "-t", "work:1.0", "-S", "-9"),
     ]
     out = tools["box_tmux_read"].handler("secrets:0")
-    assert out == "Refused: tmux session 'secrets' is not one Fulla may use on box. Allowed: work."
+    assert out == "Refused: tmux session 'secrets' is not one pls may use on box. Allowed: work."
     assert fake.calls[-1][0] == "display-message"  # never captured
     assert tools["box_tmux_read"].handler("nope").startswith("Could not find tmux target 'nope' on box")
     assert tools["box_tmux_read"].handler("").startswith("target is required")
@@ -260,7 +260,7 @@ def test_new_creates_a_detached_allowed_session(box, tmp_path):
     assert fake.calls[-1] == ("new-session", "-d", "-s", "work", "-c", str(tmp_path))
     fake.calls.clear()
     assert new("work", str(tmp_path / "nope")).startswith("No directory")
-    assert new("scratch") == "Refused: tmux session 'scratch' is not one Fulla may use on box. Allowed: work."
+    assert new("scratch") == "Refused: tmux session 'scratch' is not one pls may use on box. Allowed: work."
     for name in ("", "a:b", "a.b", " work", "=work"):
         assert new(name).startswith("Session names are plain words")
     assert fake.calls == []

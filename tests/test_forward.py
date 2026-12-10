@@ -57,7 +57,7 @@ def test_a_message_fulla_will_not_take_holds_the_ones_behind_it(tmp_path):
     def send(body):
         attempts.append(body)
         if body == b"first" and attempts.count(b"first") < 3:
-            return False  # Fulla's machine still starting
+            return False  # pls's machine still starting
         if body == b"second":
             done.set()
         return True

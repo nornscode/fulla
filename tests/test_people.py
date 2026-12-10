@@ -1,4 +1,4 @@
-"""Who else may talk to Fulla: the store and the owner's tools over it."""
+"""Who else may talk to pls: the store and the owner's tools over it."""
 
 import pytest
 

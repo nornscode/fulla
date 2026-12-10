@@ -1,4 +1,4 @@
-"""Note what the owner asked for that Fulla cannot do, propose a fix, and
+"""Note what the owner asked for that pls cannot do, propose a fix, and
 close a gap on the owner's word."""
 
 # Module state is set by init() before any tool runs; it is None only before then.
@@ -40,7 +40,7 @@ def list_gaps(include_closed: bool = False) -> str:
 def propose_gap_fix(gap: int, rung: int, proposal: str) -> str:
     """For the nightly review: the lowest rung that would close gap `gap` (1 you had the
     tools and fumbled, 2 a directive or soul line, 3 an agent from tools you have, 4
-    allowlist a tool that exists, 5 a new tool, 6 a change to Fulla or Norns) and the fix,
+    allowlist a tool that exists, 5 a new tool, 6 a change to pls or Norns) and the fix,
     in a sentence or two. Records the proposal only; it starts nothing."""
     try:
         g = _store.propose(gap, rung, proposal)

@@ -1,5 +1,5 @@
 """The owner's machines, as the manager may list and describe them: what
-Fulla knows from each worker's announcement (hosts.py), plus what the owner
+pls knows from each worker's announcement (hosts.py), plus what the owner
 said a machine is for, so "the dev server" resolves to a name. Forgetting a
 machine drops it from the prompt, the allowlist and the per-turn note; a
 worker that announces again is known again. Owner-only by being the
@@ -46,7 +46,7 @@ def _label(name: str) -> str:
 
 @tool
 def list_machines() -> str:
-    """The owner's machines Fulla has met, by the prefix of their tools: what each is for
+    """The owner's machines pls has met, by the prefix of their tools: what each is for
     (if the owner said), its platform, its allowed tmux sessions, whether its shell is on,
     and when its worker last started. Whether one is connected right now is in the
     "This turn" note, not here."""

@@ -1,9 +1,9 @@
-"""Fulla's Signal account, through signal-cli-rest-api.
+"""pls's Signal account, through signal-cli-rest-api.
 
 signal-cli runs as its own always-on machine (deploy/signal/), holding the
 account's keys and a small REST API. Outbound is a call to it; inbound is
 its websocket, which a forwarder beside it turns into signed POSTs to
-/signal (production, so Fulla can sleep between messages) or which `poll`
+/signal (production, so pls can sleep between messages) or which `poll`
 reads directly (local dev). A message is named by its timestamp.
 
 Signal has no buttons. Choices go out as a line of labels to reply with,
@@ -167,7 +167,7 @@ def parse_envelope(payload: dict) -> Inbound | None:
     """Turn one received envelope into an Inbound, or None if it's not
     something we handle: typing, receipts, sync messages, a reaction taken
     back. A group message's chat is the group; the channel decides whether
-    Fulla may speak there."""
+    pls may speak there."""
     env = payload.get("envelope") or {}
     dm = env.get("dataMessage")
     if not dm:
@@ -235,7 +235,7 @@ class Signal:
     buttons = False
 
     def __init__(self, api_url: str, number: str, owner: str):
-        """`owner` names who may talk to Fulla: their number, their Signal
+        """`owner` names who may talk to pls: their number, their Signal
         account id, or both, comma-separated. Everyone else is dropped."""
         self._api = api_url.rstrip("/")
         self.number = number
@@ -320,7 +320,7 @@ class Signal:
                    target_author=chat_id, timestamp=int(message_id))
 
     def as_reaction(self, text: str) -> str | None:
-        """Signal lets Fulla react with any one emoji."""
+        """Signal lets pls react with any one emoji."""
         return text.strip() if is_emoji(text) else None
 
     def poll(self, handler: Callable[[Inbound], None], stop: threading.Event) -> None:

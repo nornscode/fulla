@@ -9,7 +9,7 @@ here for its group, refuses with a fixed sentence when there is none, and
 refuses any repository, team or host that is not among that group's
 sources, even when the model names one. With no source named it works on
 the group's own, never on "all". Whatever a tool says to a group is a fixed
-sentence: never an exception, a path, a host or a URL of Fulla's own.
+sentence: never an exception, a path, a host or a URL of pls's own.
 """
 
 from __future__ import annotations

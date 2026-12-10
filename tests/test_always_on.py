@@ -1,4 +1,4 @@
-"""Fulla's worker is always connected: one join, as `fulla`, draining inside Fly's kill timeout."""
+"""pls's worker is always connected: one join, as `fulla`, draining inside Fly's kill timeout."""
 
 import re
 import tomllib

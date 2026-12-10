@@ -16,7 +16,7 @@ from fulla.groups import GroupStore
 def test_a_remember_and_a_forget_in_one_turn_leave_both_done(tmp_path):
     """2026-12-04: the model sent `forget #67` and `remember` in one turn, the
     SDK ran them on two threads, both wrote facts.json through the same tmp
-    file, and the file was left unreadable. Fulla could not start for three days."""
+    file, and the file was left unreadable. pls could not start for three days."""
     store = FactStore(Database.at(tmp_path))
     for i in range(70):
         store.add(f"fact {i}")

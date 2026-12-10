@@ -37,7 +37,7 @@ def _looks_like_handle(to: str) -> bool:
 def draft_imessage(to: str, text: str, why: str = "", handle: str = "") -> str:
     """Draft an iMessage to anyone in the owner's Contacts. Sends nothing. To someone the
     owner allows on the Mac, the card has Send, Edit and Cancel, and only their Send sends
-    it, exactly as shown. To anyone else it is a draft only: the card has no Send, Fulla
+    it, exactly as shown. To anyone else it is a draft only: the card has no Send, pls
     cannot send it, and the owner copies it to send it themselves. `to` is the person's
     name (or a handle); `handle` is their number or email, from `mac_contacts_find` when the
     Mac is connected, empty when you do not know it; `text` is the whole message as it
@@ -55,13 +55,13 @@ def draft_imessage(to: str, text: str, why: str = "", handle: str = "") -> str:
         _propose(imessage.KIND, imessage.payload(name, allowed, text.strip(), why.strip()))
         return (f"Drafted for {name} ({allowed}) and shown to the owner with Send, Edit and "
                 "Cancel. Nothing is sent until they choose Send; do not say it was sent.")
-    # Not someone Fulla may send to: a draft only, which nothing can send.
+    # Not someone pls may send to: a draft only, which nothing can send.
     if not handle.strip() and _looks_like_handle(to):
         handle = to
     found = _normalize_handle(handle) if handle.strip() else ""
     name = to.strip() or found
     _propose(imessage.DRAFT_KIND, imessage.payload(name, found, text.strip(), why.strip()))
     shown = f"{name} ({found})" if found and found != name else name
-    return (f"Drafted for {shown} as a draft only: the card has no Send and Fulla cannot send "
+    return (f"Drafted for {shown} as a draft only: the card has no Send and pls cannot send "
             "it; the owner copies it to send it themselves. Do not say it was sent or offer to "
             "send it.")

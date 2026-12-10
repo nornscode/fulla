@@ -1,7 +1,7 @@
-"""Fulla's records, in one SQLite file: `fulla.db` in the data directory.
+"""pls's records, in one SQLite file: `fulla.db` in the data directory.
 
 The list-shaped stores live here: facts, directives, feedback, gaps, each
-group's facts, and the indexes of runs Fulla started (reminders, follow-ups,
+group's facts, and the indexes of runs pls started (reminders, follow-ups,
 Mac tasks, group reminders). They were JSON files, each rewritten whole
 through a tmp file of a fixed name; two tool calls in one turn run on two
 threads, and on 2026-12-04 a `remember` and a `forget` wrote that tmp file
@@ -53,7 +53,7 @@ SCHEMA = [
     """CREATE TABLE group_facts (
         id INTEGER PRIMARY KEY, group_id TEXT NOT NULL, text TEXT NOT NULL, at TEXT NOT NULL)""",
     "CREATE INDEX group_facts_by_group ON group_facts (group_id, id)",
-    # A run Fulla started, by kind, with what it was for. `scope` is the group
+    # A run pls started, by kind, with what it was for. `scope` is the group
     # a group reminder belongs to ('' for a friend's one-to-one chat).
     """CREATE TABLE runs (
         seq INTEGER PRIMARY KEY AUTOINCREMENT, kind TEXT NOT NULL, scope TEXT NOT NULL DEFAULT '',
@@ -236,7 +236,7 @@ class Table(Generic[T]):
 
 
 class RunIndex:
-    """The runs of one kind Fulla started, each with what it was for, in the
+    """The runs of one kind pls started, each with what it was for, in the
     order they were started."""
 
     def __init__(self, db: Database, kind: str):

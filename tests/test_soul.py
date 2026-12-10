@@ -7,8 +7,8 @@ from fulla.tools.soul import show_soul, write_soul
 def test_store_starts_unwritten_and_persists(tmp_path):
     soul = Soul(tmp_path / "soul.md")
     assert not soul.written and soul.text == ""
-    soul.write("  I am Fulla. I am dry and short, and I call Robin boss.\n\n")
-    assert Soul(tmp_path / "soul.md").text == "I am Fulla. I am dry and short, and I call Robin boss."
+    soul.write("  I am pls. I am dry and short, and I call Robin boss.\n\n")
+    assert Soul(tmp_path / "soul.md").text == "I am pls. I am dry and short, and I call Robin boss."
     assert soul.written
     assert soul.clear() and not soul.clear()
     assert not soul.written
@@ -33,9 +33,9 @@ def test_render_asks_when_unwritten_and_holds_when_written(tmp_path):
     assert "Your soul is unwritten" in unwritten and "`write_soul`" in unwritten
     assert "A scheduled message never asks this" in unwritten
 
-    soul.write("I am Fulla. I am warm and I never hurry Robin.")
+    soul.write("I am pls. I am warm and I never hurry Robin.")
     written = soul.render("Robin")
-    assert written.startswith("I am Fulla. I am warm and I never hurry Robin.\n")
+    assert written.startswith("I am pls. I am warm and I never hurry Robin.\n")
     assert "Your soul is unwritten" not in written and "You are brief." not in written
     assert "Hold to it in every reply, scheduled ones included." in written
 
@@ -46,12 +46,12 @@ def test_tools_write_show_and_push(tmp_path):
     tool_mod.init(soul=soul, push_prompt=lambda: pushes.append(soul.text))
 
     assert show_soul.handler() == "(unwritten)"
-    assert write_soul.handler("I am Fulla. Blunt, brief, on your side.").startswith("Written.")
-    assert pushes == ["I am Fulla. Blunt, brief, on your side."]
-    assert show_soul.handler() == "I am Fulla. Blunt, brief, on your side."
+    assert write_soul.handler("I am pls. Blunt, brief, on your side.").startswith("Written.")
+    assert pushes == ["I am pls. Blunt, brief, on your side."]
+    assert show_soul.handler() == "I am pls. Blunt, brief, on your side."
     # A refusal is reported, not raised, and nothing is pushed.
     assert write_soul.handler("x" * (MAX_CHARS + 1)).startswith("Not written:")
-    assert len(pushes) == 1 and soul.text == "I am Fulla. Blunt, brief, on your side."
+    assert len(pushes) == 1 and soul.text == "I am pls. Blunt, brief, on your side."
 
 
 def test_push_failure_is_reported_not_raised(tmp_path):
@@ -61,8 +61,8 @@ def test_push_failure_is_reported_not_raised(tmp_path):
         raise RuntimeError("norns down")
 
     tool_mod.init(soul=soul, push_prompt=boom)
-    assert "saved, but the prompt update failed" in write_soul.handler("I am Fulla.")
-    assert soul.text == "I am Fulla."
+    assert "saved, but the prompt update failed" in write_soul.handler("I am pls.")
+    assert soul.text == "I am pls."
 
 
 def test_soul_is_rendered_into_the_manager_prompt(tmp_path, monkeypatch):
@@ -82,9 +82,9 @@ def test_soul_is_rendered_into_the_manager_prompt(tmp_path, monkeypatch):
     assert "# Who you are\nYou are brief." in bare and "Your soul is unwritten" in bare
     assert manager_prompt(config, directives) == bare  # no soul given is the same as unwritten
 
-    soul.write("I am Fulla. I call Robin boss and I keep it to one line.")
+    soul.write("I am pls. I call Robin boss and I keep it to one line.")
     prompt = manager_prompt(config, directives, soul=soul)
-    assert "# Who you are\nI am Fulla. I call Robin boss" in prompt
+    assert "# Who you are\nI am pls. I call Robin boss" in prompt
     assert "Your soul is unwritten" not in prompt
     # The nightly review knows to revise it, and the directive section defers to it.
     from fulla.worker import scheduled_playbook
@@ -100,10 +100,10 @@ def test_cli(tmp_path, monkeypatch, capsys):
     monkeypatch.setenv("FULLA_DATA_DIR", str(tmp_path))
     assert main(["show"]) == 0 and capsys.readouterr().out.strip() == "(unwritten)"
     page = tmp_path / "page.md"
-    page.write_text("I am Fulla. Short and kind.\n")
+    page.write_text("I am pls. Short and kind.\n")
     assert main(["set", str(page)]) == 0
     assert main(["show"]) == 0
-    assert "I am Fulla. Short and kind." in capsys.readouterr().out
+    assert "I am pls. Short and kind." in capsys.readouterr().out
     page.write_text("x" * (MAX_CHARS + 1))
     assert main(["set", str(page)]) == 1
     assert "at most" in capsys.readouterr().err

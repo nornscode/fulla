@@ -1,7 +1,7 @@
 why: >
   A running coding job is watched by the small watcher, not polled by the
   manager. The manager set a follow-up every five minutes for each job, and
-  each one was a full turn of Fulla's to see "still running": about half of all
+  each one was a full turn of pls's to see "still running": about half of all
   its tokens on 2026-11-16.
 connected: [bubbo]
 messages:

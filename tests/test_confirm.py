@@ -256,12 +256,12 @@ def test_a_draft_only_card_has_no_send_and_nothing_can_send_it(tmp_path):
     conf = ch.propose("imessage_draft", BENJI)
     card, buttons = tg.sent[0]
     assert card.splitlines()[0] == "iMessage draft to Benji (6045550199)"
-    assert "Fulla cannot send this" in card and "choose Send" not in card
+    assert "pls cannot send this" in card and "choose Send" not in card
     assert [label for label, _ in buttons[0]] == ["Edit", "Cancel"]
     # A forged Send tap starts nothing and leaves the card as it was.
     tap(ch, conf, "send")
     assert client.messages == [] and ch._get_confirm(conf.id).status == "pending"
-    assert tg.answered[-1] == ("cb", "That one is a draft only; Fulla cannot send it.")
+    assert tg.answered[-1] == ("cb", "That one is a draft only; pls cannot send it.")
     # Fly never hands it to a machine, approved or not.
     with pytest.raises(ClaimRefused, match="no such approval"):
         ch.claim(conf.id, conf.digest)
@@ -448,9 +448,9 @@ def test_a_friends_quoted_send_or_tap_or_reaction_moves_nothing(tmp_path):
 def test_the_owner_in_a_group_cannot_approve_a_card(tmp_path):
     ch, _tg, _sg, client = make_world(tmp_path)
     conf = ch.propose("imessage", JANE)
-    ch.handle(on_signal(OWNER_NUMBER, "Fulla, send", reply_to=conf.message_id, group=True))
+    ch.handle(on_signal(OWNER_NUMBER, "@pls send", reply_to=conf.message_id, group=True))
     ch.handle(on_signal(OWNER_NUMBER, "Send", reply_to=conf.message_id, group=True))
-    ch.handle(on_signal(SAM, "Fulla Send", reply_to=conf.message_id, group=True))
+    ch.handle(on_signal(SAM, "pls Send", reply_to=conf.message_id, group=True))
     ch.handle(Inbound(kind="reaction", transport="signal", user_id=OWNER_NUMBER, chat_id="group:abc", group=True,
                       text="👍", message_id=conf.message_id, date=2))
     assert ch._get_confirm(conf.id).status == "pending" and deliveries(client) == []

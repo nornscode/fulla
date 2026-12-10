@@ -237,8 +237,8 @@ def test_applescript_can_never_address_messages(fake):
 
 
 def test_notify(fake):
-    assert mac.mac_notify.handler("Fulla", "Standup in 5") == "Notified."
-    assert fake.calls[0][1] == ("Fulla", "Standup in 5")
+    assert mac.mac_notify.handler("pls", "Standup in 5") == "Notified."
+    assert fake.calls[0][1] == ("pls", "Standup in 5")
 
 
 def test_window_passes_app_as_argv_and_never_launches(fake):
@@ -270,7 +270,7 @@ def test_window_names_the_binary_when_accessibility_is_missing(fake):
 
 
 def test_permission_hint_names_only_fullas_own_python(monkeypatch, tmp_path):
-    own = tmp_path / "Fulla"
+    own = tmp_path / "pls"
     real = own / "python" / "bin" / "python3.13"
     real.parent.mkdir(parents=True)
     real.touch()
@@ -289,7 +289,7 @@ def test_permission_hint_never_suggests_a_shared_python_or_uv(monkeypatch, tmp_p
     shared = tmp_path / "uv" / "python" / "cpython-3.13" / "bin" / "python3.13"
     shared.parent.mkdir(parents=True)
     shared.touch()
-    monkeypatch.setattr(mac, "OWN_PYTHON_HOME", (tmp_path / "Fulla").resolve())
+    monkeypatch.setattr(mac, "OWN_PYTHON_HOME", (tmp_path / "pls").resolve())
     monkeypatch.setattr(mac.sys, "executable", str(shared))
     monkeypatch.setenv("UV", "/opt/homebrew/bin/uv")
     out = mac.permission_hint("Accessibility")

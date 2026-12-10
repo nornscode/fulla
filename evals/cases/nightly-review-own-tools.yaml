@@ -12,7 +12,7 @@ messages:
 stubs:
   recall: "No facts match."
   remember: "Stored #21."
-  show_soul: "I'm Fulla. I keep it short."
+  show_soul: "I'm pls. I keep it short."
   list_gaps: "No gaps."
 checks:
   - called: recall

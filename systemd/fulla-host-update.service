@@ -4,7 +4,7 @@
 #   cp systemd/fulla-host-update.timer ~/.config/systemd/user/
 #   systemctl --user daemon-reload && systemctl --user enable --now fulla-host-update.timer
 [Unit]
-Description=Update Fulla's host worker
+Description=Update pls's host worker
 
 [Service]
 Type=oneshot

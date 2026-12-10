@@ -83,7 +83,7 @@ def test_task_is_the_manager_turn(config):
     assert "schedule_reminder" in names and "launch_agent" in names
     assert not any(n.startswith("mac_") for n in names)
     assert "No `mac_` tool is in your tool list right now" in task["system_prompt"]
-    assert "I am Fulla, a personal manager" in task["system_prompt"]
+    assert "I am pls, a personal manager" in task["system_prompt"]
     assert task["messages"] == [{"role": "user", "content": "hi"}]
 
 

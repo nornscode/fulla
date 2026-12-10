@@ -1,5 +1,5 @@
 #!/bin/sh
-# Register Fulla's Signal number, once. Run with `fly proxy 8080:8080 -a
+# Register pls's Signal number, once. Run with `fly proxy 8080:8080 -a
 # fulla-signal` open in another terminal, so localhost:8080 is the container.
 #
 #   register.sh +16475550100 [captcha-token] [--voice]

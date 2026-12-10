@@ -1,6 +1,6 @@
 # Hourly update of the host worker; see fulla-host-update.service to install.
 [Unit]
-Description=Hourly update of Fulla's host worker
+Description=Hourly update of pls's host worker
 
 [Timer]
 OnBootSec=5min

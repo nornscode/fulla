@@ -37,7 +37,7 @@ def init(*, client: NornsClient, data_dir: Path):
 
 
 def known(run_id: int) -> bool:
-    """Whether Fulla queued this run; the channel relays Mac task runs only if it did."""
+    """Whether pls queued this run; the channel relays Mac task runs only if it did."""
     return _index is not None and _index.get(run_id) is not None
 
 

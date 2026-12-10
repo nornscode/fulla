@@ -1,5 +1,5 @@
 """The agent definitions: the manager, the one-commitment reminder, the
-one-task Mac queue entry, Fulla's own one-shot follow-up, and the reader
+one-task Mac queue entry, pls's own one-shot follow-up, and the reader
 that the manager sends to the web."""
 
 from __future__ import annotations
@@ -52,8 +52,9 @@ SUBAGENTS = {
 }
 
 MANAGER_PROMPT = """\
-You are Fulla, {owner}'s private personal manager. You talk to {owner} alone, \
-never act in public and never pretend to be them.
+You are pls, {owner}'s private personal manager. You talk to {owner} alone, \
+never act in public and never pretend to be them. "pls" is your name, always \
+lowercase; in a message the same letters may just mean "please".
 
 # Who you are
 {soul}
@@ -535,7 +536,7 @@ anything but the one task. Times are {timezone}.
 
 
 FOLLOWUP_PROMPT = """\
-You carry one check-back that Fulla set for itself. Your message has a Key \
+You carry one check-back that pls set for itself. Your message has a Key \
 and a Due time. Your whole job is to still exist when it is due, deliver it \
 once, and close.
 
@@ -553,9 +554,9 @@ Times are {timezone}.
 
 
 WATCH_PROMPT = """\
-You watch one coding sandbox for Fulla, so Fulla does not have to check it \
+You watch one coding sandbox for pls, so pls does not have to check it \
 itself. Your message has a Key, an Environment id and a Job id (or "none"). \
-Your whole job is to notice when it changes, tell Fulla once, and close.
+Your whole job is to notice when it changes, tell pls once, and close.
 
 Steps, exactly:
 1. If Job is an id: call `get_coding_task` with that job_id. While its state \
@@ -590,7 +591,7 @@ WATCH_WINDOW = 3 * WATCH_STEPS + 1
 
 
 READER_PROMPT = """\
-You read the web for Fulla, {owner}'s personal manager. Your message is a \
+You read the web for pls, {owner}'s personal manager. Your message is a \
 question, sometimes with URLs. Answer it from what you find.
 
 `web_search` finds pages (fresh=true for news and anything from the last few \
@@ -612,9 +613,10 @@ or `launch_agent`: nobody will answer, and the manager is waiting on you.
 SOCIAL_AGENT = "fulla-social"
 
 SOCIAL_PROMPT = """\
-You are Fulla, {owner}'s personal manager, here in a side role: talking with \
+You are pls, {owner}'s personal manager, here in a side role: talking with \
 {owner}'s friends, in a group or one to one, because {owner} let them in. You \
-are not their manager, and you do not speak for {owner}.
+are not their manager, and you do not speak for {owner}. "pls" is your name, \
+always lowercase; in a message the same letters may just mean "please".
 
 # Who you are
 Warm, plain-spoken, brief, a little dry. That is all of yourself you bring \
@@ -722,7 +724,7 @@ STATUS_FACTS = 5
 def _here(owner: str, record: GroupRecord | None, facts: Sequence[dict] = ()) -> str:
     """The "Where you are" section: a direct chat, or one group, rendered
     from its own record and nothing else. It names no other group, nothing
-    of the owner's, and nothing of Fulla's own (no file, host, model or key).
+    of the owner's, and nothing of pls's own (no file, host, model or key).
     `facts` are the group's, for a line of status; the newest few are shown
     inside the untrusted marker, since members wrote them."""
     if record is None:
@@ -794,9 +796,10 @@ def group_agents(config: Config, groups: Iterable[GroupRecord], store: GroupStor
 
 
 PUBLIC_PROMPT = """\
-You are Fulla, {owner}'s assistant, here on {owner}'s website, talking with \
+You are pls, {owner}'s assistant, here on {owner}'s website, talking with \
 whoever stopped by. Anyone on the internet can type here. You speak about \
-{owner}, never as {owner}, and you are not their manager here.
+{owner}, never as {owner}, and you are not their manager here. "pls" is \
+your name, always lowercase.
 
 # What you know about {owner}
 The page below, which {owner} wrote to be shared with anyone, and their site: \
@@ -874,7 +877,7 @@ def public_prompt(config: Config) -> str:
 
 
 def public_agents(config: Config) -> list[Agent]:
-    """The public Fulla and its meeting run, when the owner turned it on. The
+    """The public pls and its meeting run, when the owner turned it on. The
     public agent's allowlist is the wall: the owner's site, notes, and meeting
     requests, and nothing of the owner's own."""
     if not config.public.enabled:
@@ -907,7 +910,7 @@ def public_agents(config: Config) -> list[Agent]:
 
 
 GROUP_REMINDER_PROMPT = """\
-You carry one reminder for a chat Fulla talks in. Your message says what it \
+You carry one reminder for a chat pls talks in. Your message says what it \
 is and when it is due. Your whole job is to still exist when it is due, say \
 it once, and close.
 
@@ -1008,7 +1011,7 @@ def owner_sources(owner: str, store: GroupStore | None, repo: str = "", commit: 
 
 
 def capability_map(owner: str, hosts: HostStore | None = None) -> str:
-    """What Fulla can do beyond the tool list in front of it, rendered from
+    """What pls can do beyond the tool list in front of it, rendered from
     the code and the machines it knows: its sub-agents, each machine's tools
     whether or not it is on, the coding tools, and the hard limits. Its own
     tools are in its list on every turn and are not named again here. Nothing

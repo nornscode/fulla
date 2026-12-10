@@ -10,7 +10,7 @@ plainest thing that does the same job:
   jsonrpc2-helper       writes jsonrpc2.yml and execs `signal-cli daemon`
                         on 127.0.0.1:6001, which the API talks to in
                         json-rpc mode (upstream's signal-json-rpc service)
-  forward.py            Fulla's forwarder, signal-cli's receive stream in,
+  forward.py            pls's forwarder, signal-cli's receive stream in,
                         signed POSTs out
 
 A child that exits is started again after a pause that widens to thirty

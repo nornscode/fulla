@@ -1,4 +1,4 @@
-"""The owner's say over who else may talk to Fulla. Manager-only tools, so
+"""The owner's say over who else may talk to pls. Manager-only tools, so
 only the owner ever calls them; a friend talking to the social agent has
 no way to let anyone else in."""
 

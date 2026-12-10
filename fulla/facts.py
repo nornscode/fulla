@@ -1,4 +1,4 @@
-"""The facts store: things you told Fulla, a table in `fulla.db`."""
+"""The facts store: things you told pls, a table in `fulla.db`."""
 
 from __future__ import annotations
 

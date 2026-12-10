@@ -1,4 +1,4 @@
-"""The registry of machines: announced by their workers, remembered by Fulla,
+"""The registry of machines: announced by their workers, remembered by pls,
 rendered into the manager's prompt, allowlist and per-turn note."""
 
 import json

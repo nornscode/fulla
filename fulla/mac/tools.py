@@ -38,7 +38,7 @@ _tmux = tmux.run
 
 
 def _no_claim(draft_id: str, digest: str) -> dict:
-    raise confirm.ClaimRefused("this worker cannot reach Fulla")
+    raise confirm.ClaimRefused("this worker cannot reach pls")
 
 
 _claim = _no_claim
@@ -65,7 +65,7 @@ OWN_PYTHON_HOME = Path.home() / "Library" / "Application Support" / "Fulla"
 def permission_hint(pane: str) -> str:
     """How to grant `pane` (Full Disk Access, Accessibility) to this worker.
     macOS grants it to the resolved interpreter, not the venv's symlink, so
-    name that, and only when it is Fulla's own copy: a grant to uv's shared
+    name that, and only when it is pls's own copy: a grant to uv's shared
     Python or to uv would extend to every program they run."""
     python = os.path.realpath(sys.executable)
     if not python.startswith(str(OWN_PYTHON_HOME) + os.sep):
@@ -122,7 +122,7 @@ def script_refusal(script: str, allowed: list[str]) -> str | None:
     allowed_lower = {a.lower() for a in allowed} - _NEVER
     bad = sorted({a for a in _APP_RE.findall(script) if a.lower() not in allowed_lower})
     if bad:
-        return (f"Refused: {', '.join(bad)} is not an app Fulla may script. "
+        return (f"Refused: {', '.join(bad)} is not an app pls may script. "
                 f"Allowed: {', '.join(allowed) or 'none'}.")
     return None
 
@@ -193,7 +193,7 @@ def mac_reminders_create(
     iPhone). `due_at` is an ISO 8601 datetime on the Mac's clock, or empty for no due date.
     When the owner names another zone ("11am PT"), give the time as they said it and pass
     the zone as `tz`, an IANA name like America/Vancouver; never convert it yourself.
-    `list_name` defaults to the owner's default list. This is not a Fulla reminder: Fulla
+    `list_name` defaults to the owner's default list. This is not a pls reminder: pls
     will not chase it."""
     list_name = list_name or _cfg.reminders_list
     args = [list_name, title, notes]
@@ -272,7 +272,7 @@ def mac_imessage_deliver(draft_id: str, digest: str) -> str:
     name, text = approved.get("name", ""), approved.get("text", "")
     handle = resolve_recipient(approved.get("handle", ""), _cfg.imessage_allow)
     if handle is None or handle != _normalize_handle(approved.get("handle", "")):
-        return f"Refused: {name} is no longer someone Fulla may message."
+        return f"Refused: {name} is no longer someone pls may message."
     if not text.strip():
         return "Refused: the approved message is empty."
     try:
@@ -411,7 +411,7 @@ def contact_names() -> dict[str, str]:
 def mac_contacts_find(name: str) -> str:
     """Look someone up in the owner's Contacts on the Mac: each contact whose name contains
     `name` (any case), with their phone numbers and email addresses. For addressing a draft
-    with `draft_imessage`; finding someone here never makes them someone Fulla can send to."""
+    with `draft_imessage`; finding someone here never makes them someone pls can send to."""
     wanted = name.strip().lower()
     if not wanted:
         return "Refused: give a name to look up."
@@ -666,7 +666,7 @@ def mac_window(app: str, action: str) -> str:
     except osa.AppleScriptError as e:
         return _osa_failed(f"Could not arrange {app}", e)
     if out == "not running":
-        return f"{app} is not running on the Mac. Fulla does not launch apps to arrange them."
+        return f"{app} is not running on the Mac. pls does not launch apps to arrange them."
     if out == "no windows":
         return f"{app} has no open windows."
     if action == "focus":
@@ -792,7 +792,7 @@ def mac_things_add(title: str, notes: str = "", when: str = "", deadline: str = 
     """Add a to-do to Things, the owner's task manager. `destination` is a project or area
     name, or empty for the Inbox. `when` schedules it: today, tomorrow, anytime, someday, or
     an ISO date; empty leaves it unscheduled. `deadline` is an ISO date or empty. `tags` is
-    comma separated. Not a Fulla reminder: Fulla will not chase it."""
+    comma separated. Not a pls reminder: pls will not chase it."""
     parsed = things_when(when)
     if isinstance(parsed, str):
         return parsed
@@ -839,7 +839,7 @@ def mac_things_complete(title: str) -> str:
 
 # --- Home ------------------------------------------------------------------
 # The Home app has no scripting dictionary; HomeKit is reached through
-# Shortcuts. The owner puts the shortcuts Fulla may run (scenes, lights, a
+# Shortcuts. The owner puts the shortcuts pls may run (scenes, lights, a
 # thermostat) in one Shortcuts folder, and these tools see that folder and
 # nothing else. "Shortcuts Events" is the faceless twin of Shortcuts.app, so
 # nothing comes to the front.
@@ -881,13 +881,13 @@ end run
 """
 
 _NO_HOME_FOLDER = ("There is no Shortcuts folder named {folder} on the Mac. The owner creates it in the "
-                   "Shortcuts app and puts the home shortcuts Fulla may run in it.")
+                   "Shortcuts app and puts the home shortcuts pls may run in it.")
 
 
 @tool
 def mac_home_list() -> str:
-    """The home automation shortcuts Fulla may run on the owner's Mac: the shortcuts in the
-    Shortcuts folder the owner set aside for Fulla (scenes, lights, thermostat, locks). Each
+    """The home automation shortcuts pls may run on the owner's Mac: the shortcuts in the
+    Shortcuts folder the owner set aside for pls (scenes, lights, thermostat, locks). Each
     is run by name with `mac_home_run`."""
     folder = _cfg.home_folder
     try:

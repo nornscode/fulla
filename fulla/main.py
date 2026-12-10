@@ -91,7 +91,7 @@ def _transports(config: Config) -> dict[str, Telegram | Signal | Sms]:
 
 
 def calcom(config: Config) -> Calcom | None:
-    """Cal.com for the public Fulla's meetings, when it is on and configured."""
+    """Cal.com for the public pls's meetings, when it is on and configured."""
     pu = config.public
     return Calcom(pu.calcom_api_key, pu.calcom_event_type_id) if pu.enabled and pu.meetings else None
 
@@ -319,7 +319,7 @@ def main():
         threading.Thread(target=transport.poll, args=(channel.handle, stop), daemon=True).start()
     _reconcile(channel)
     _sweep_reminders()
-    logger.info("Fulla is up: polling %s, run events on :%d", ", ".join(transports), server.server_port)
+    logger.info("pls is up: polling %s, run events on :%d", ", ".join(transports), server.server_port)
 
     try:
         _run_worker(config, agents, hosts, coding)

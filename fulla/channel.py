@@ -1,12 +1,12 @@
-"""The channel: where the messengers (Telegram, Signal) and Norns meet. Fulla itself never sees it.
+"""The channel: where the messengers (Telegram, Signal) and Norns meet. pls itself never sees it.
 
-Addresses. The owner may reach Fulla on more than one messenger, so the
+Addresses. The owner may reach pls on more than one messenger, so the
 channel speaks of addresses, not chats: `telegram:<chat id>`,
 `signal:<number>`. Every message the owner sends has one, every run the
 owner starts remembers the address it came from, and the run's answers,
 questions and Working… message go back there. A run with no owner behind
 it (a scheduled turn, a reminder) goes to the primary address. All the
-owner's addresses share one standing conversation, so Fulla has one memory
+owner's addresses share one standing conversation, so pls has one memory
 of talking to them whichever app they pick up. A message is named by its
 address and id together (`telegram:7#101`), since ids mean nothing across
 messengers.
@@ -21,14 +21,14 @@ on a cold start. An emoji reaction is a short answer to a question, or a
 
 Outbound: Norns tells us. A run webhook delivers run.waiting, run.completed
 and run.failed for every run in the tenant; we post the ones that are ours:
-a manager run in the owner's standing conversation, or a reminder run Fulla
+a manager run in the owner's standing conversation, or a reminder run pls
 scheduled. A manager run on some other conversation key (an API call, a
 test) is not relayed. A reply that is one emoji the messenger allows becomes
 a reaction on the owner's message instead. On a cold start `reconcile` asks
 Norns for runs still parked on a question, in case a delivery was missed
 while we were down (a deploy, a crash).
 
-Unattended: the reader and Fulla's follow-ups run with nobody to ask, and
+Unattended: the reader and pls's follow-ups run with nobody to ask, and
 the reader's caller is the manager, blocked until it returns. Norns offers
 `ask_human` to every agent regardless, so if one calls it anyway the channel
 answers it at once with UNATTENDED and posts nothing; otherwise the run
@@ -38,7 +38,7 @@ While a manager run the owner started is in flight, the chat shows it: a
 "Working…" message with a Cancel button, and the typing indicator re-sent
 until the run's event arrives. The message goes when the run does.
 
-Confirm cards (confirm.py): something Fulla proposed that happens only when
+Confirm cards (confirm.py): something pls proposed that happens only when
 the owner approves it. `propose` posts the card to the owner, where they are
 talking to the manager now or else the primary address; a button or a quoted
 reply naming one approves, edits or cancels it once, and a reaction can
@@ -145,7 +145,7 @@ CANCELLED_ERROR = "Cancelled by user"
 
 def _cancelled(event: dict) -> bool:
     """Whether a `run.failed` delivery is a cancel. Someone meant it (the owner
-    with a button, Fulla closing a reminder it replaced), so it is not news."""
+    with a button, pls closing a reminder it replaced), so it is not news."""
     return event.get("error_code") == CANCELLED_CODE or event.get("error") == CANCELLED_ERROR
 # A reaction never sends a card: it is too easy to leave by accident. These
 # on a card get a pointer to Send; cancel reactions (and 👎) are Cancel.
@@ -163,8 +163,9 @@ CAPPED = "I'm done here for today."
 SOCIAL_KEY = "social:"  # conversation keys of friends' chats and groups: social:<address>
 # How a group agent's own check-back comes back to it (tools/group_reminders.py).
 FOLLOWUP_MARK = "[scheduled] follow-up you set:"
-# How a group message addresses Fulla: its name up front, or a reply to it.
-ADDRESSED_RE = re.compile(r"^\W*fulla\b", re.IGNORECASE)
+# How a group message addresses pls: "@pls" up front, or a reply to it. The
+# bare word is not an address: "pls bring the cake" is one friend to another.
+ADDRESSED_RE = re.compile(r"^\W*@pls\b", re.IGNORECASE)
 # A group's recent messages are kept to give the social agent the thread when
 # it is addressed; older than this they are stale and left out, and a long
 # one is kept only up to this many characters.
@@ -377,8 +378,8 @@ class Channel:
         when it is more than the chat id (a Signal account id beside the
         number). Friends and groups get `social_agent`, at most `social_cap`
         answers a day per conversation. `confirm_kinds` are the kinds of
-        confirm card `propose` may post. A message addressing Fulla in a group
-        carries the `group_context` messages before it, so Fulla knows what
+        confirm card `propose` may post. A message addressing pls in a group
+        carries the `group_context` messages before it, so pls knows what
         "us" and "that" mean; 0 turns that off. `location` records a location
         the owner shares one to one (location.py)."""
         if primary not in transports or primary not in owners:
@@ -498,7 +499,7 @@ class Channel:
 
         Both messengers can deliver one message twice: Telegram retries a
         webhook it got no answer to, and the Signal forwarder retries until
-        Fulla answers, so a reply lost on the way back means the same message
+        pls answers, so a reply lost on the way back means the same message
         again. A message is remembered as handled only once it is safe, and a
         redelivery of one is used as the retry timer for anything kept."""
         address = self.address_of(inbound)
@@ -538,9 +539,9 @@ class Channel:
             raise NotTaken("kept; Norns unreachable")
 
     def _record_location(self, inbound: Inbound, address: str) -> None:
-        """A location the owner shared with Fulla one to one goes into the
+        """A location the owner shared with pls one to one goes into the
         store `where_is_owner` reads. Anyone else's, and the owner's in a
-        group, is not Fulla's to keep."""
+        group, is not pls's to keep."""
         if self.location is None or inbound.group or not self._is_owner(inbound, address):
             return
         lat, lon, acc = inbound.location  # pyright: ignore[reportGeneralTypeIssues]
@@ -561,7 +562,7 @@ class Channel:
         """Who is this, and may they? ("owner", "") for the owner one to one:
         the manager and the standing conversation. ("social", name) for a
         listed friend one to one, or for anyone listed (the owner included)
-        addressing Fulla in a group the owner allowed: the social agent, in
+        addressing pls in a group the owner allowed: the social agent, in
         that address's own conversation. None drops the message. A group
         the owner has not allowed yet is remembered the first time the owner
         speaks in it, and the owner is asked privately."""
@@ -587,7 +588,7 @@ class Channel:
         if inbound.kind == "text":
             if not owner:
                 # Anyone who speaks in an allowed group is one of its members
-                # from now, listed or not: that is how Fulla later tells people
+                # from now, listed or not: that is how pls later tells people
                 # apart and tags the right one.
                 self.people.saw_in_group(address, transport, inbound.user_id, inbound.sender_name)  # pyright: ignore[reportOptionalMemberAccess]
                 self._sync_groups()
@@ -595,12 +596,12 @@ class Channel:
             self._remember_in_group(address, self._label(owner, person, inbound), self._name_me(address, inbound.text),
                                     ref(address, inbound.message_id))
         if inbound.kind != "text" or not self._addressed(inbound, address):
-            logger.info("group %s: %s from %s not addressed to Fulla; dropped", address, inbound.kind, inbound.user_id)
+            logger.info("group %s: %s from %s not addressed to pls; dropped", address, inbound.kind, inbound.user_id)
             return None
         if owner:
             return ("social", self.owner_name)
         if person is None:
-            # Someone the owner has not listed, addressing Fulla in a group
+            # Someone the owner has not listed, addressing pls in a group
             # the owner allowed: ask the owner once whether to listen.
             logger.info("group %s: %s is not on the list; asking the owner", address, inbound.user_id)
             self._ask_about_person(inbound, address, group.name)
@@ -608,8 +609,8 @@ class Channel:
         return ("social", person.name)
 
     def _addressed(self, inbound: Inbound, address: str) -> bool:
-        """In a group, Fulla answers when named up front, mentioned by its
-        bot handle, or replied to."""
+        """In a group, pls answers when a message starts with "@pls", mentions
+        its bot handle, or replies to it."""
         text = inbound.text or ""
         if ADDRESSED_RE.match(text):
             return True
@@ -741,14 +742,14 @@ class Channel:
         return datetime.now(UTC).date().isoformat()
 
     def _name_me(self, address: str, text: str) -> str:
-        """A mention arrives as a number or account id. Fulla does not know
-        which are Fulla's, and took a mention of its own number for someone else's
+        """A mention arrives as a number or account id. pls does not know
+        which are pls's, and took a mention of its own number for someone else's
         conversation; and a bare account id says nothing about who was meant.
         Name it, and name everyone on the owner's list the same way."""
         text = text.strip()
         me = str(getattr(self._transport(address), "number", "") or "")
         if me:
-            text = text.replace(f"@{me}", "@Fulla")
+            text = text.replace(f"@{me}", "@pls")
         if self.people is not None and "@" in text:
             transport = address.split(":", 1)[0]
             for person in self.people.people():
@@ -764,7 +765,7 @@ class Channel:
         return (person.name if person else "") or inbound.sender_name or str(inbound.user_id)
 
     def _remember_in_group(self, address: str, who: str, text: str, r: str | None = None) -> None:
-        """Keep a group's last few messages, Fulla's included, as the thread an
+        """Keep a group's last few messages, pls's included, as the thread an
         addressed message is read against. Only allowed groups get here."""
         if not self.group_context or not text:
             return
@@ -779,7 +780,7 @@ class Channel:
     def _group_thread(self, address: str, where: str, exclude: str | None) -> str:
         """The group's recent messages before `exclude`, as untrusted context,
         or "" when there are none. The whole block is data, the owner's lines
-        too: their words are instructions only when they address Fulla."""
+        too: their words are instructions only when they address pls."""
         cutoff = time.time() - GROUP_CONTEXT_AGE
         entries = [e for e in self.state.group_ring.get(address, [])
                    if e.get("at", 0) >= cutoff and (exclude is None or e.get("ref") != exclude)]
@@ -966,7 +967,7 @@ class Channel:
             with self._lock:
                 self.state.texts[r] = text
                 self.state.save()
-            self._remember_in_group(target, "Fulla", text, r)
+            self._remember_in_group(target, "pls", text, r)
         except Exception:
             logger.exception("could not post group reminder %s at %s", run_id, target)
 
@@ -1001,7 +1002,7 @@ class Channel:
                         self.state.texts[r] = text
                         self.state.save()
                     if self.people is not None and self.people.group(target) is not None:
-                        self._remember_in_group(target, "Fulla", text, r)
+                        self._remember_in_group(target, "pls", text, r)
                 except Exception:
                     logger.exception("could not answer at %s", target)
         self._flush_social(target)
@@ -1182,7 +1183,7 @@ class Channel:
         owner's own chat: the social conversation Norns holds for it, a run in
         flight there, what is queued behind it, and the group's thread. The
         people list, their reminders and the day's count stay. For when a
-        wrong answer of Fulla's there has become the context, since no prompt
+        wrong answer of pls's there has become the context, since no prompt
         line argues a model out of its own history."""
         if self.people is None:
             self._send(address, "Nobody else talks to me, so there is nothing to reset.")
@@ -1697,7 +1698,7 @@ class Channel:
 
     def _ours(self, run_id: int, agent_id: int | None, conversation_id: int | None) -> bool:
         """A manager run in the owner's standing conversation, a reminder run
-        Fulla scheduled, or a Mac task it queued. Everything else on the
+        pls scheduled, or a Mac task it queued. Everything else on the
         tenant is somebody else's."""
         ids = self._our_agent_ids()
         if agent_id == ids.get(self.reminder_agent):
@@ -1777,7 +1778,7 @@ class Channel:
     # ---------------------------------------------------------- confirm cards
 
     def tell_owner(self, text: str) -> None:
-        """A line to the owner at the primary address, from Fulla's own side
+        """A line to the owner at the primary address, from pls's own side
         (a machine refused for its name), not from a run. Best effort."""
         try:
             r = self._send(self.primary, for_owner(text))
@@ -1906,7 +1907,7 @@ class Channel:
                 approve = self.confirm_kinds[conf.kind].approve
                 if approve is None:
                     # A draft only: there is nothing to start, whatever the button says.
-                    self._ack(callback_id, "That one is a draft only; Fulla cannot send it.", address)
+                    self._ack(callback_id, "That one is a draft only; pls cannot send it.", address)
                     return
                 if conf.status != confirm.PENDING:
                     self._ack(callback_id, NOT_OURS[conf.status], address)

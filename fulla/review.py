@@ -1,6 +1,6 @@
 """Triage feedback: `fulla-feedback list [--all]`, `fulla-feedback resolve <id> --as <outcome> [--note ...]`.
 
-Gaps, what the owner asked for that Fulla cannot do, with the nightly
+Gaps, what the owner asked for that pls cannot do, with the nightly
 review's proposed fix: `fulla-feedback gaps [--all]`, `fulla-feedback
 resolve-gap <id> [--note ...]`.
 

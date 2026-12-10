@@ -1,6 +1,6 @@
-"""The public Fulla's tools: strangers on the owner's site, through the norns-chat gateway.
+"""The public pls's tools: strangers on the owner's site, through the norns-chat gateway.
 
-`fulla-public` holds these and nothing else of Fulla's: no facts, calendar
+`fulla-public` holds these and nothing else of pls's: no facts, calendar
 details, reminders, machines, directives or soul. What it knows about the
 owner is the public profile in its prompt and the owner's own site, read
 here (`list_posts`, `read_post`, that site and no other).
@@ -59,7 +59,7 @@ _client: NornsClient | None = None
 _calcom: Calcom | None = None
 _notes: RunIndex | None = None
 _meetings: RunIndex | None = None
-_tell: Callable[[str], None] = lambda _text: None  # a line to the owner, from Fulla's side
+_tell: Callable[[str], None] = lambda _text: None  # a line to the owner, from pls's side
 _site = ""
 _tz = "UTC"
 _owner = "the owner"
@@ -87,7 +87,7 @@ def init(*, client: NornsClient, data_dir: Path, tell: Callable[[str], None], si
 
 
 def known(run_id: int) -> bool:
-    """Whether Fulla started this meeting run. The channel posts a meeting
+    """Whether pls started this meeting run. The channel posts a meeting
     run's question to the owner only if it did."""
     return _meetings is not None and _meetings.get(run_id) is not None
 
@@ -238,7 +238,7 @@ def leave_note(note: str, from_name: str, reply_to: str = "") -> str:
     if sum(1 for _, e in _notes.items() if e.get("day") == today) >= _notes_per_day:
         return "Not sent: the owner has had all the notes they can take today. Suggest trying tomorrow."
     who = from_name + (f" ({reply_to})" if reply_to else "")
-    _tell(f"📬 A note from {who}, left with Fulla on your site:\n"
+    _tell(f"📬 A note from {who}, left with pls on your site:\n"
           + untrusted("note", f"a visitor to your site, who says they are {who}", note))
     _notes.put(f"{visitor}:{len(mine) + 1}", {"day": today, "from": from_name, "reply_to": reply_to},
                scope=visitor)
@@ -363,7 +363,7 @@ def settle_meeting() -> str:
     run_id = runctx.current_run_id()
     entry = _meetings.get(run_id) if run_id is not None else None
     if entry is None or _calcom is None:
-        return "Refused: this is not a meeting request Fulla made."
+        return "Refused: this is not a meeting request pls made."
     if entry.get("status") != "pending":
         return f"Already settled: {entry.get('status')}."
     answer = _answer(run_id)  # pyright: ignore[reportArgumentType]

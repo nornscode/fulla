@@ -41,7 +41,7 @@ def render_draft(p: dict) -> str:
     lines = [f"iMessage draft to {to}", RULE, p["text"], RULE]
     if p.get("why"):
         lines.append(f"Why: {p['why']}")
-    lines.append("Draft only: Fulla cannot send this. Copy it to send it yourself.")
+    lines.append("Draft only: pls cannot send this. Copy it to send it yourself.")
     return "\n".join(lines)
 
 

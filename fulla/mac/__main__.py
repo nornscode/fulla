@@ -1,7 +1,7 @@
 """`python -m fulla.mac --env-file ~/.config/fulla/mac.env`: the Mac worker as
 launchd runs it (`fulla-mac install` writes both the file and the plist).
 
-launchd starts it on Fulla's own Python (launchd/mac-python.sh), not through
+launchd starts it on pls's own Python (launchd/mac-python.sh), not through
 `uv run`, so the env file is read here, and before anything imports norns:
 litellm loads the nearest .env on import, and the checkout's .env must not win
 over the worker's. Imports nothing from fulla at module level for that reason;

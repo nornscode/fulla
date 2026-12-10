@@ -31,7 +31,7 @@ MAX_CHARS = 20_000
 MAX_REDIRECTS = 5
 TEXT_TYPES = ("text/html", "application/xhtml+xml", "text/plain", "application/json")
 BLOCKED_SUFFIXES = (".internal", ".flycast", "localhost")
-USER_AGENT = "Fulla/0.1 (a personal assistant reading one page for its owner)"
+USER_AGENT = "pls/0.1 (a personal assistant reading one page for its owner)"
 
 _api_key = ""
 # Seams for tests: how a host is resolved, and how requests leave.

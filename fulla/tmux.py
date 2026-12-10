@@ -3,7 +3,7 @@ into. Platform-neutral; the Mac worker and the Linux host worker both serve
 them, under the machine's own prefix (`mac_tmux_read`, `box_tmux_read`), since
 Norns dispatches a tool call by name to one connected worker.
 
-Which sessions Fulla may see, type into, create and rename is a list in that
+Which sessions pls may see, type into, create and rename is a list in that
 machine's config (FULLA_TMUX_SESSIONS), empty by default; "*" allows them all.
 Typing into a shell is running commands, so `<host>_tmux_send` is the one tool
 that can do what `do shell script` may not; the list is the whole guard. Owner
@@ -138,11 +138,11 @@ def tmux_tools(host: str, sessions: Callable[[], list[str]], run: Callable[..., 
         return None
 
     def refused(session: str) -> str:
-        return (f"Refused: tmux session {session!r} is not one Fulla may use on {host}. "
+        return (f"Refused: tmux session {session!r} is not one pls may use on {host}. "
                 f"Allowed: {', '.join(sessions())}.")
 
     def resolve(target: str) -> tuple[str, str | None]:
-        """The session `target` is in, and why Fulla may not touch it (or
+        """The session `target` is in, and why pls may not touch it (or
         None). The check is on the session tmux resolves the target to, not
         on how it was spelled."""
         refusal = off()
@@ -197,7 +197,7 @@ def tmux_tools(host: str, sessions: Callable[[], list[str]], run: Callable[..., 
             if allowed(session, sessions()):
                 rows.append(f"{session}:{window}.{pane}{active}  {name}  {cmd}  {path}")
         if not rows:
-            return f"No tmux sessions Fulla may use are running on {host}."
+            return f"No tmux sessions pls may use are running on {host}."
         return _clip("\n".join(rows))
 
     def tmux_read(target: str, lines: int = 50) -> str:
@@ -263,7 +263,7 @@ def tmux_tools(host: str, sessions: Callable[[], list[str]], run: Callable[..., 
         return f"Renamed tmux session {session!r} to {new_name!r} on {host}."
 
     list_doc = (
-        f"The tmux sessions, windows and panes on {host} that Fulla may use, one pane per "
+        f"The tmux sessions, windows and panes on {host} that pls may use, one pane per "
         f"line as `session:window.pane  window-name  running-command  directory`; a `*` "
         f"after the pane marks the active one. Use the first column as `target` for the "
         f"other {host}_tmux_ tools."
@@ -284,13 +284,13 @@ def tmux_tools(host: str, sessions: Callable[[], list[str]], run: Callable[..., 
     )
     new_doc = (
         f"Create a detached tmux session on {host} named `session`, running its shell, in "
-        f"`directory` if given (else the home directory). The name must be one Fulla may use "
+        f"`directory` if given (else the home directory). The name must be one pls may use "
         f"there. To run something in it, type it with {host}_tmux_send. Only when the owner "
         f"asked for it."
     )
     rename_doc = (
         f"Rename the tmux session `target` is in on {host} to `new_name`. Both the session "
-        f"and the new name must be ones Fulla may use there. Only when the owner asked for it."
+        f"and the new name must be ones pls may use there. Only when the owner asked for it."
     )
     return [
         tool(tmux_list, name=f"{host}_tmux_list", description=list_doc),

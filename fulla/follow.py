@@ -1,4 +1,4 @@
-"""What Fulla does when the owner's phone says they moved.
+"""What pls does when the owner's phone says they moved.
 
 `LocationStore.record` tells its listeners about each fix and crossing it
 keeps; `ZoneFollower` is the one `main.py` adds. On a fix it works out the

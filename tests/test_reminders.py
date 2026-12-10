@@ -49,7 +49,7 @@ def setup(tmp_path):
 
 
 def test_a_reminder_whose_run_norns_does_not_have_is_said_lost_once_then_forgotten(tmp_path):
-    """Run 220 was started on a tenant Fulla has since left. Norns answered 404
+    """Run 220 was started on a tenant pls has since left. Norns answered 404
     for it, the list kept it as "status unknown", and the morning brief asked
     about a finished set of slides every day for three weeks. It is not dropped without
     a word either: a reminder that will never fire is worth one line."""

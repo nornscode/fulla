@@ -1,17 +1,17 @@
-"""Turn signal-cli-rest-api's receive stream into signed POSTs to Fulla.
+"""Turn signal-cli-rest-api's receive stream into signed POSTs to pls.
 
 Runs beside signal-cli on the signal machine, which keeps signal-cli's
-receive stream open through every Fulla deploy and restart, and POSTs
+receive stream open through every pls deploy and restart, and POSTs
 each envelope to FULLA_URL/signal, signed Stripe-style with
 FULLA_SIGNAL_SECRET (from `fulla-signal-secret`) in X-Norns-Signature, the
-way Norns signs its own calls. It filters nothing: Fulla's server decides
+way Norns signs its own calls. It filters nothing: pls's server decides
 whose messages count, as it does for Telegram.
 
 Nothing is dropped. Signal's servers hand a message over once, so the
 moment it arrives it is written to a spool on the volume, and a second
 thread delivers the spool in order, oldest first, retrying each file until
-Fulla answers 2xx. Fulla's machine takes several seconds to start and may
-be down for a deploy; the owner's message waits on disk either way. Fulla
+pls answers 2xx. pls's machine takes several seconds to start and may
+be down for a deploy; the owner's message waits on disk either way. pls
 ignores a message it has already seen, so a retry after a lost reply is
 harmless.
 
@@ -40,7 +40,7 @@ logging.basicConfig(level=logging.INFO, format="%(asctime)s forward %(message)s"
 log = logging.getLogger("forward")
 
 SPOOL = "/home/.local/share/signal-cli/forward-spool"
-POST_TIMEOUT = 120  # a cold Fulla machine answers in seconds; a deploy can take longer
+POST_TIMEOUT = 120  # a cold pls machine answers in seconds; a deploy can take longer
 MAX_BACKOFF = 60
 
 
@@ -51,7 +51,7 @@ def sign(secret: str, body: bytes) -> str:
 
 
 def post(url: str, secret: str, body: bytes) -> bool:
-    """One attempt. True once Fulla has answered 2xx. 401 means the secrets
+    """One attempt. True once pls has answered 2xx. 401 means the secrets
     disagree; the file waits on disk until someone fixes that."""
     req = urllib.request.Request(
         url, data=body, method="POST",
@@ -62,7 +62,7 @@ def post(url: str, secret: str, body: bytes) -> bool:
         return True
     except urllib.error.HTTPError as e:
         if e.code == 401:
-            log.error("Fulla rejected the signature; is FULLA_SIGNAL_SECRET right? Holding the message.")
+            log.error("pls rejected the signature; is FULLA_SIGNAL_SECRET right? Holding the message.")
         else:
             log.warning("POST %s: %s", url, e)
     except (urllib.error.URLError, TimeoutError, OSError) as e:
@@ -71,7 +71,7 @@ def post(url: str, secret: str, body: bytes) -> bool:
 
 
 class Spool:
-    """Envelopes waiting for Fulla, one file each, named so that sorting the
+    """Envelopes waiting for pls, one file each, named so that sorting the
     directory is arrival order. Written whole then renamed, so a crash
     mid-write leaves no half file to deliver."""
 
@@ -98,7 +98,7 @@ def deliver(spool: Spool, send: Callable[[bytes], bool], wake: threading.Event,
             stop: threading.Event, *, backoff: float = 2.0) -> None:
     """Drain the spool oldest first, forever. A file that will not go is
     retried with a widening wait, and nothing behind it is sent before it,
-    so the owner's messages reach Fulla in the order they were sent."""
+    so the owner's messages reach pls in the order they were sent."""
     wait = backoff
     while not stop.is_set():
         files = spool.waiting()
@@ -116,14 +116,14 @@ def deliver(spool: Spool, send: Callable[[bytes], bool], wake: threading.Event,
             wait = backoff
             continue
         if len(files) > 1:
-            log.warning("%d messages waiting for Fulla; retrying in %.0fs", len(files), wait)
+            log.warning("%d messages waiting for pls; retrying in %.0fs", len(files), wait)
         stop.wait(wait)
         wait = min(wait * 2, MAX_BACKOFF)
 
 
 def interesting(payload: dict) -> bool:
-    """Only data messages go to Fulla; receipts and typing are noise, and
-    each would wake Fulla's machine."""
+    """Only data messages go to pls; receipts and typing are noise, and
+    each would wake pls's machine."""
     env = payload.get("envelope") or {}
     return bool(env.get("dataMessage"))
 

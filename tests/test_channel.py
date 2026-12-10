@@ -502,7 +502,7 @@ def test_failed_event_posts_a_pointer(tmp_path):
 
 
 def test_a_cancelled_run_is_not_reported_as_a_failure(tmp_path):
-    # Fulla closed a reminder it had just replaced, and the owner was told
+    # pls closed a reminder it had just replaced, and the owner was told
     # "Run 1537 failed: Cancelled by user" (2026-12-09).
     ch, tg, _ = make(tmp_path)
     ch.handle_event(event("run.failed", 42, agent_id=REMINDER, conversation_id=50,
@@ -1036,12 +1036,12 @@ def test_a_stranger_is_dropped_and_a_listed_friend_gets_the_social_agent(tmp_pat
 
 def test_the_owner_is_asked_privately_about_a_new_group_and_a_tap_allows_it(tmp_path):
     ch, tg, sg, client, people = make_people(tmp_path, primary="telegram")
-    ch.handle(in_group(OWNER_NUMBER, "Fulla, hi", 5))
+    ch.handle(in_group(OWNER_NUMBER, "@pls hi", 5))
     assert client.messages == [] and sg.sent == []
     assert tg.sent[0][0].startswith("You added me to Friends on signal.")
     tag = ch._group_tag("signal:group:abc")
     assert tg.sent[0][1] == [[("Yes", f"g:{tag}:yes"), ("No", f"g:{tag}:no")]]
-    ch.handle(in_group(OWNER_NUMBER, "Fulla?", 6))  # asked once
+    ch.handle(in_group(OWNER_NUMBER, "pls?", 6))  # asked once
     assert len(tg.sent) == 1 and not people.group("signal:group:abc").allowed
     ch.handle(Inbound(kind="callback", transport="telegram", user_id=7, chat_id=7, message_id=101, callback_id="cb",
                       data=f"g:{tag}:yes"))
@@ -1049,22 +1049,22 @@ def test_the_owner_is_asked_privately_about_a_new_group_and_a_tap_allows_it(tmp_
     assert tg.edited[0][1].endswith("→ I'll talk in Friends when addressed.")
     assert tg.answered == [("cb", "I'll talk in Friends when addressed.")]
     # the owner's own words in the group go to the social agent, as the owner
-    ch.handle(in_group(OWNER_NUMBER, "Fulla, what's the capital of Peru?", 7))
+    ch.handle(in_group(OWNER_NUMBER, "@pls what's the capital of Peru?", 7))
     agent, content, key, _ = client.messages[0]
     assert agent == "fulla-social" and key == "social:signal:group:abc"
-    assert content == "[In the group Friends, addressed to you]\nRobin (the owner): Fulla, what's the capital of Peru?"
+    assert content == "[In the group Friends, addressed to you]\nRobin (the owner): @pls what's the capital of Peru?"
     ch.handle_event(social_done(9, "Lima."))
     assert sg.sent == [("Lima.", None)]
 
 
 def test_the_group_question_can_be_answered_by_replying_without_buttons(tmp_path):
     ch, _tg, sg, client, people = make_people(tmp_path, primary="signal")
-    ch.handle(in_group(OWNER_NUMBER, "Fulla, hi", 5))
+    ch.handle(in_group(OWNER_NUMBER, "@pls hi", 5))
     assert sg.sent[0][0].startswith("You added me to Friends")  # asked where the primary is
     ch.handle(on_signal("no", message_id=1700000000001, reply_to_message_id=101))
     assert people.group("signal:group:abc").allowed is False
     assert sg.edited[0][1].endswith("→ I'll stay quiet in Friends.") and client.messages == []
-    ch.handle(in_group(OWNER_NUMBER, "Fulla?", 6))
+    ch.handle(in_group(OWNER_NUMBER, "pls?", 6))
     assert client.messages == [] and len(sg.sent) == 1  # not asked again either
 
 
@@ -1072,18 +1072,20 @@ def test_in_a_group_only_listed_people_are_heard_and_only_when_they_address_her(
     ch, tg, sg, client, people = make_people(tmp_path)
     people.remember_group("signal:group:abc", "Friends")
     people.allow_group("signal:group:abc")
-    ch.handle(in_group(SAM, "Fulla, hi", 1))  # not on the list: the owner is asked, Sam is not answered
+    ch.handle(in_group(SAM, "@pls hi", 1))  # not on the list: the owner is asked, Sam is not answered
     assert client.messages == [] and sg.sent[0][0].startswith("In Friends, ")
     people.allow_person("Sam", {"signal": SAM})
-    ch.handle(in_group(SAM, "anyone up for dinner?", 2))  # not addressed to Fulla
+    ch.handle(in_group(SAM, "anyone up for dinner?", 2))  # not addressed to pls
     assert client.messages == []
-    ch.handle(in_group(SAM, "fulla - pick a place", 3))
+    ch.handle(in_group(SAM, "pls bring the cake", 2))  # the bare word is one friend to another, not an address
+    assert client.messages == []
+    ch.handle(in_group(SAM, "@PLS - pick a place", 3))
     assert len(client.messages) == 1 and client.messages[0][2] == "social:signal:group:abc"
     ch.handle_event(social_done(9, "Sushi."))
     assert sg.sent[-1] == ("Sushi.", None)
     sushi = sg._next_id
     client.next_run = 10
-    ch.handle(in_group(SAM, "why?", 4, reply_to_message_id=sushi))  # a reply to Fulla counts
+    ch.handle(in_group(SAM, "why?", 4, reply_to_message_id=sushi))  # a reply to pls counts
     assert len(client.messages) == 2
     ch.handle(Inbound(kind="reaction", transport="signal", user_id=SAM, chat_id="group:abc", group=True,
                       text="👍", message_id=sushi, date=1))  # reactions in groups mean nothing
@@ -1177,40 +1179,40 @@ def test_an_unlisted_person_addressing_her_in_a_group_gets_the_owner_asked_once(
     ch, tg, sg, client, people = make_people(tmp_path, primary="telegram")
     people.remember_group("signal:group:abc", "Friends")
     people.allow_group("signal:group:abc")
-    kim = in_group("u-kim", "Fulla, settle a bet", 1, sender_name="Kim")
+    kim = in_group("u-kim", "@pls settle a bet", 1, sender_name="Kim")
     ch.handle(kim)
     assert client.messages == [] and sg.sent == []
     assert tg.sent[0][0].startswith("In Friends, Kim (signal id u-kim) just addressed me")
     tag = ch._group_tag("signal:u-kim")
     assert tg.sent[0][1] == [[("Yes", f"p:{tag}:yes"), ("No", f"p:{tag}:no")]]
-    ch.handle(in_group("u-kim", "Fulla?", 2, sender_name="Kim"))
+    ch.handle(in_group("u-kim", "pls?", 2, sender_name="Kim"))
     assert len(tg.sent) == 1  # asked once
     ch.handle(in_group("u-kim", "hello everyone", 3, sender_name="Kim"))  # not addressed: no ask, no answer
     assert len(tg.sent) == 1
     ch.handle(Inbound(kind="callback", transport="telegram", user_id=7, chat_id=7, message_id=101, callback_id="cb",
                       data=f"p:{tag}:no"))
     assert tg.answered == [("cb", "I'll ignore Kim.")] and people.person_for("signal", "u-kim") is None
-    ch.handle(in_group("u-kim", "Fulla, please?", 4, sender_name="Kim"))
+    ch.handle(in_group("u-kim", "@pls please?", 4, sender_name="Kim"))
     assert len(tg.sent) == 1 and client.messages == []  # ignored, and not asked again
     # the owner relents from chat, by the id in the question
     people.allow_person("Kim", {"signal": "u-kim"})
-    ch.handle(in_group("u-kim", "Fulla, settle a bet", 5, sender_name="Kim"))
-    assert len(client.messages) == 1 and "Kim: Fulla, settle a bet" in client.messages[0][1]
+    ch.handle(in_group("u-kim", "@pls settle a bet", 5, sender_name="Kim"))
+    assert len(client.messages) == 1 and "Kim: @pls settle a bet" in client.messages[0][1]
 
 
 def test_a_signal_mention_of_fulla_addresses_her_and_a_bare_yes_or_thumbs_up_answers_the_ask(tmp_path):
     ch, _tg, sg, client, people = make_people(tmp_path, primary="signal")
-    sg.number = "+16045550142"  # pyright: ignore[reportAttributeAccessIssue]  # Fulla's own number, as the Signal transport knows it
-    ch.handle(in_group(OWNER_NUMBER, "@Fulla is my test agent", 1, mentions=["+16045550142", "u-fulla"]))
+    sg.number = "+16045550142"  # pyright: ignore[reportAttributeAccessIssue]  # pls's own number, as the Signal transport knows it
+    ch.handle(in_group(OWNER_NUMBER, "@pls is my test agent", 1, mentions=["+16045550142", "u-fulla"]))
     assert sg.sent[0][0].startswith("You added me to Friends")  # asked; nothing in the group yet
     ch.handle(on_signal("yes", message_id=1700000000001))  # bare, not quoted: the one open question
     assert people.group("signal:group:abc").allowed and client.messages == []
-    # the mention arrives as Fulla's number, which it does not know is its own; it is named anyway
+    # the mention arrives as pls's number, which it does not know is its own; it is named anyway
     ch.handle(in_group(OWNER_NUMBER, "@+16045550142 you alive?", 2, mentions=["+16045550142"]))
-    assert len(client.messages) == 1 and client.messages[0][1].endswith("@Fulla you alive?")
+    assert len(client.messages) == 1 and client.messages[0][1].endswith("@pls you alive?")
     # a second group: 👍 on the question answers it
     ch.handle(Inbound(kind="text", transport="signal", user_id=OWNER_NUMBER, chat_id="group:xyz", group=True,
-                      chat_title="Family", text="Fulla, hi", message_id=3))
+                      chat_title="Family", text="@pls hi", message_id=3))
     ask_mid = sg._next_id
     ch.handle(Inbound(kind="reaction", transport="signal", user_id=OWNER_NUMBER, chat_id=OWNER_NUMBER, text="👍",
                       message_id=ask_mid, date=5))
@@ -1221,11 +1223,11 @@ def test_saying_yes_to_the_person_question_lets_them_in(tmp_path):
     ch, tg, _sg, client, people = make_people(tmp_path, primary="telegram")
     people.remember_group("signal:group:abc", "Friends")
     people.allow_group("signal:group:abc")
-    ch.handle(in_group("u-kim", "Fulla, hi", 1, sender_name="Kim"))
+    ch.handle(in_group("u-kim", "@pls hi", 1, sender_name="Kim"))
     ch.handle(Inbound(kind="text", transport="telegram", user_id=7, chat_id=7, text="yes", message_id=300,
                       reply_to_message_id=101))
     assert tg.edited[0][1].endswith("→ I'll listen to Kim.")
-    ch.handle(in_group("u-kim", "Fulla, hi again", 2, sender_name="Kim"))
+    ch.handle(in_group("u-kim", "@pls hi again", 2, sender_name="Kim"))
     assert len(client.messages) == 1
 
 
@@ -1251,7 +1253,7 @@ def make_group(tmp_path, client=None, reminders=None, context=8, groups=None, pu
 
 def test_a_group_reminder_comes_back_into_the_chat_that_set_it(tmp_path):
     ch, sg, _client, index = make_group(tmp_path)
-    ch.handle(in_group(SAM, "Fulla, remind us in an hour to leave", 1))  # run 9, at the group
+    ch.handle(in_group(SAM, "@pls remind us in an hour to leave", 1))  # run 9, at the group
     index[70] = {"what": "leave", "due_at": "2026-10-19T12:00", "parent": 9}  # the tool scheduled run 70 from run 9
     ch.handle_event(social_done(9, "Will do."))
     assert sg.sent[-1] == ("Will do.", None)
@@ -1265,7 +1267,7 @@ def test_a_group_reminder_comes_back_into_the_chat_that_set_it(tmp_path):
 
 def test_a_group_reminder_tags_whoever_asked_for_it(tmp_path):
     ch, sg, _client, index = make_group(tmp_path)
-    ch.handle(in_group(SAM, "Fulla, remind us in an hour to stretch", 1))  # run 9, Sam asking
+    ch.handle(in_group(SAM, "@pls remind us in an hour to stretch", 1))  # run 9, Sam asking
     assert ch.speakers_of(9) == [{"name": "Sam", "transport": "signal", "user_id": SAM}]
     index[70] = {"what": "stretch", "due_at": "2026-10-19T12:00", "parent": 9, "asked_by": ch.speakers_of(9)[0]}
     ch.handle_event(event("run.completed", 70, agent_id=GROUP_REMINDER, conversation_id=88, output="Reminder: stretch"))
@@ -1275,7 +1277,7 @@ def test_a_group_reminder_tags_whoever_asked_for_it(tmp_path):
 
 def test_the_owner_asking_in_a_group_is_tagged_too(tmp_path):
     ch, sg, _client, index = make_group(tmp_path)
-    ch.handle(in_group(OWNER_NUMBER, "Fulla, remind us at 7 to leave", 1))  # run 9
+    ch.handle(in_group(OWNER_NUMBER, "@pls remind us at 7 to leave", 1))  # run 9
     assert ch.speakers_of(9) == [{"name": "Robin", "transport": "signal", "user_id": OWNER_NUMBER}]
     index[70] = {"what": "leave", "due_at": "2026-10-19T19:00", "parent": 9, "asked_by": ch.speakers_of(9)[0]}
     ch.handle_event(event("run.completed", 70, agent_id=GROUP_REMINDER, conversation_id=88, output="Reminder: leave"))
@@ -1284,12 +1286,12 @@ def test_the_owner_asking_in_a_group_is_tagged_too(tmp_path):
 
 def test_every_speaker_in_a_bundled_run_is_kept_in_order(tmp_path):
     ch, _sg, client, _ = make_group(tmp_path)
-    ch.handle(in_group(SAM, "Fulla, hi", 1))  # run 9 in flight
+    ch.handle(in_group(SAM, "@pls hi", 1))  # run 9 in flight
     client.busy = True
     client.events[9] = "llm_request"
-    ch.handle(in_group(OWNER_NUMBER, "Fulla, remind us to stretch", 2))  # queued behind run 9
-    ch.handle(in_group(SAM, "Fulla, and me too", 3))
-    ch.handle(in_group(OWNER_NUMBER, "Fulla, at 7", 4))
+    ch.handle(in_group(OWNER_NUMBER, "@pls remind us to stretch", 2))  # queued behind run 9
+    ch.handle(in_group(SAM, "@pls and me too", 3))
+    ch.handle(in_group(OWNER_NUMBER, "@pls at 7", 4))
     assert [s["name"] for s in ch.state.pending_speakers["signal:group:abc"]] == ["Robin", "Sam"]
     client.busy = False
     client.next_run = 10
@@ -1303,7 +1305,7 @@ KIM = "+16045550122"
 
 def test_everyone_who_speaks_in_an_allowed_group_is_one_of_its_members(tmp_path):
     ch, sg, client, _ = make_group(tmp_path)
-    ch.handle(in_group(KIM, "morning all", 1, sender_name="Kim"))  # not addressed to Fulla, not listed
+    ch.handle(in_group(KIM, "morning all", 1, sender_name="Kim"))  # not addressed to pls, not listed
     ch.handle(in_group(SAM, "morning", 2))
     ch.handle(in_group(OWNER_NUMBER, "hey", 3))
     assert client.messages == [] and sg.sent == []
@@ -1314,13 +1316,13 @@ def test_everyone_who_speaks_in_an_allowed_group_is_one_of_its_members(tmp_path)
 
 def test_a_chat_held_by_a_sleeping_run_is_freed_and_a_thinking_one_is_not(tmp_path):
     ch, sg, client, _ = make_group(tmp_path)
-    ch.handle(in_group(SAM, "Fulla, hi", 1))  # run 9 in flight at the group
+    ch.handle(in_group(SAM, "@pls hi", 1))  # run 9 in flight at the group
     client.busy = True
     client.events[9] = "llm_request"  # thinking: leave it
-    ch.handle(in_group(SAM, "Fulla, and another thing", 2))
+    ch.handle(in_group(SAM, "@pls and another thing", 2))
     assert client.cancelled == [] and len(ch.state.social_pending["signal:group:abc"]) == 1
     client.events[9] = "waiting_for_timer"  # asleep in wait: the chat would be deaf
-    ch.handle(in_group(SAM, "Fulla, you there?", 3))
+    ch.handle(in_group(SAM, "@pls you there?", 3))
     assert client.cancelled == [9]
     client.busy = False
     ch.handle_event(event("run.failed", 9, agent_id=SOCIAL, conversation_id=77, error="cancelled"))
@@ -1345,18 +1347,18 @@ def test_an_addressed_message_carries_the_thread_before_it(tmp_path):
     ch, _sg, client, _ = make_group(tmp_path)
     ch.handle(in_group(KIM, "when do you leave for Lisbon again?", 1, sender_name="Kim"))  # unlisted, unaddressed
     ch.handle(in_group(SAM, "Weds", 2))
-    ch.handle(in_group(OWNER_NUMBER, "Fulla, remind me to send Sam a bon voyage message that day", 3))
+    ch.handle(in_group(OWNER_NUMBER, "@pls remind me to send Sam a bon voyage message that day", 3))
     assert len(client.messages) == 1
     content = client.messages[0][1]
     assert thread_of(content) == ["Kim: when do you leave for Lisbon again?", "Sam: Weds"]
     assert content.index(THREAD_END) < content.index("[In the group Friends, addressed to you]")
-    assert "Robin (the owner): Fulla, remind me" in content and content.count("Fulla, remind me") == 1
+    assert "Robin (the owner): @pls remind me" in content and content.count("@pls remind me") == 1
     ch.handle_event(social_done(9, "Will do."))  # its own reply joins the thread
     client.next_run = 10
-    ch.handle(in_group(SAM, "Fulla, me too", 4))
+    ch.handle(in_group(SAM, "@pls me too", 4))
     assert thread_of(client.messages[1][1]) == [
         "Kim: when do you leave for Lisbon again?", "Sam: Weds",
-        "Robin (the owner): Fulla, remind me to send Sam a bon voyage message that day", "Fulla: Will do.",
+        "Robin (the owner): @pls remind me to send Sam a bon voyage message that day", "pls: Will do.",
     ]
 
 
@@ -1365,19 +1367,19 @@ def test_the_thread_is_capped_and_forgets_what_is_old(tmp_path):
     for i in range(1, 6):
         ch.handle(in_group(SAM, f"line {i}", i))
     ch.state.group_ring["signal:group:abc"][-1]["at"] -= 3 * 3600  # line 5 is from this morning
-    ch.handle(in_group(SAM, "Fulla, which?", 6))
+    ch.handle(in_group(SAM, "@pls which?", 6))
     assert thread_of(client.messages[0][1]) == ["Sam: line 3", "Sam: line 4"]
 
 
 def test_the_thread_is_off_at_zero_and_absent_one_to_one(tmp_path):
     ch, _sg, client, _ = make_group(tmp_path, context=0)
     ch.handle(in_group(SAM, "context", 1))
-    ch.handle(in_group(SAM, "Fulla, hi", 2))
+    ch.handle(in_group(SAM, "@pls hi", 2))
     assert ch.state.group_ring == {} and THREAD not in client.messages[0][1]
     ch2, _tg, _sg2, client2, people = make_people(tmp_path / "dm")
     people.allow_person("Sam", {"signal": SAM})
     ch2.handle(from_sam("hi", message_id=1))
-    ch2.handle(from_sam("Fulla, again", message_id=2))
+    ch2.handle(from_sam("@pls again", message_id=2))
     assert ch2.state.group_ring == {} and all("group thread" not in m[1] for m in client2.messages)
 
 
@@ -1385,37 +1387,37 @@ def test_a_group_the_owner_has_not_allowed_stores_nothing(tmp_path):
     ch, _tg, _sg, client, people = make_people(tmp_path)
     people.remember_group("signal:group:abc", "Friends")  # asked, not allowed
     ch.handle(in_group(SAM, "anyone there?", 1))
-    ch.handle(in_group(OWNER_NUMBER, "Fulla, hello", 2))
+    ch.handle(in_group(OWNER_NUMBER, "@pls hello", 2))
     assert ch.state.group_ring == {} and client.messages == []
 
 
 def test_only_the_first_message_of_a_bundle_carries_the_thread(tmp_path):
     ch, _sg, client, _ = make_group(tmp_path)
     ch.handle(in_group(SAM, "dinner?", 1))
-    ch.handle(in_group(SAM, "Fulla, hi", 2))  # run 9, with the thread
+    ch.handle(in_group(SAM, "@pls hi", 2))  # run 9, with the thread
     assert thread_of(client.messages[0][1]) == ["Sam: dinner?"]
     client.busy = True
     client.events[9] = "llm_request"
-    ch.handle(in_group(SAM, "Fulla, and sushi?", 3))  # finds the chat busy: queued, thread and all
-    ch.handle(in_group(SAM, "Fulla, or ramen", 4))  # behind one already waiting: no thread of its own
+    ch.handle(in_group(SAM, "@pls and sushi?", 3))  # finds the chat busy: queued, thread and all
+    ch.handle(in_group(SAM, "@pls or ramen", 4))  # behind one already waiting: no thread of its own
     client.busy = False
     client.next_run = 10
     ch.handle_event(social_done(9, "Hi."))
     assert len(client.messages) == 2
     bundle = client.messages[1][1]
-    assert bundle.count(THREAD) == 1 and thread_of(bundle) == ["Sam: dinner?", "Sam: Fulla, hi"]
+    assert bundle.count(THREAD) == 1 and thread_of(bundle) == ["Sam: dinner?", "Sam: @pls hi"]
     assert bundle.index("and sushi?") < bundle.index("or ramen")
-    assert [e["who"] for e in ch.state.group_ring["signal:group:abc"]] == ["Sam", "Sam", "Sam", "Sam", "Fulla"]
+    assert [e["who"] for e in ch.state.group_ring["signal:group:abc"]] == ["Sam", "Sam", "Sam", "Sam", "pls"]
 
 
 def test_the_thread_survives_a_restart_and_a_reminder_joins_it(tmp_path):
     ch, _sg, _client, index = make_group(tmp_path)
-    ch.handle(in_group(SAM, "Fulla, remind us in an hour to stretch", 1))  # run 9
+    ch.handle(in_group(SAM, "@pls remind us in an hour to stretch", 1))  # run 9
     index[70] = {"what": "stretch", "due_at": "2026-10-19T12:00", "parent": 9, "asked_by": ch.speakers_of(9)[0]}
     ch.handle_event(event("run.completed", 70, agent_id=GROUP_REMINDER, conversation_id=88, output="Reminder: stretch"))
     again = ChannelState(tmp_path / "channel.json")
     assert [(e["who"], e["text"]) for e in again.group_ring["signal:group:abc"]] == [
-        ("Sam", "Fulla, remind us in an hour to stretch"), ("Fulla", "⏰ @Sam: stretch")]
+        ("Sam", "@pls remind us in an hour to stretch"), ("pls", "⏰ @Sam: stretch")]
 
 
 def owner_says(text, message_id):
@@ -1426,10 +1428,10 @@ def owner_says(text, message_id):
 def test_the_owner_can_reset_a_groups_conversation_by_name(tmp_path):
     ch, sg, client, _ = make_group(tmp_path)
     ch.handle(in_group(SAM, "dinner?", 1))
-    ch.handle(in_group(SAM, "Fulla, can you message Kim?", 2))  # run 9 in flight, a wrong answer coming
+    ch.handle(in_group(SAM, "@pls can you message Kim?", 2))  # run 9 in flight, a wrong answer coming
     client.busy = True
     client.events[9] = "llm_request"
-    ch.handle(in_group(SAM, "Fulla, well?", 3))  # queued behind it
+    ch.handle(in_group(SAM, "@pls well?", 3))  # queued behind it
     client.busy = False
     ch.handle(owner_says("/reset Friends", 50))
     assert client.cancelled == [9]
@@ -1453,16 +1455,16 @@ def test_the_owner_can_reset_a_friends_conversation_and_only_the_owner_can(tmp_p
 
 def test_a_mention_of_a_listed_person_reaches_the_social_agent_by_name(tmp_path):
     ch, _sg, client, _ = make_group(tmp_path)
-    ch.handle(in_group(OWNER_NUMBER, f"Fulla, remind @{SAM} to crack a beer", 1))  # Signal gives the id, not the name
-    assert "Fulla, remind @Sam to crack a beer" in client.messages[0][1] and SAM not in client.messages[0][1]
-    assert ch.state.group_ring["signal:group:abc"][-1]["text"] == "Fulla, remind @Sam to crack a beer"
+    ch.handle(in_group(OWNER_NUMBER, f"@pls remind @{SAM} to crack a beer", 1))  # Signal gives the id, not the name
+    assert "@pls remind @Sam to crack a beer" in client.messages[0][1] and SAM not in client.messages[0][1]
+    assert ch.state.group_ring["signal:group:abc"][-1]["text"] == "@pls remind @Sam to crack a beer"
 
 
 def test_a_group_with_a_directory_talks_to_its_own_agent_and_a_friend_to_the_shared_one(tmp_path):
     pushes = []
     store = GroupStore(tmp_path / "groups")
     ch, sg, client, _ = make_group(tmp_path, groups=store, push_groups=lambda: pushes.append(1))
-    ch.handle(in_group(SAM, "Fulla, hi", 1))  # the first word in an allowed group gives it a directory and an agent
+    ch.handle(in_group(SAM, "@pls hi", 1))  # the first word in an allowed group gives it a directory and an agent
     record = store.by_address("signal:group:abc")
     assert record is not None and pushes == [1]
     name = f"fulla-group-{record.id}"
@@ -1471,7 +1473,7 @@ def test_a_group_with_a_directory_talks_to_its_own_agent_and_a_friend_to_the_sha
     ch.handle_event(event("run.completed", 9, agent_id=99, conversation_id=77, output="Hi Sam."))
     assert sg.sent[-1] == ("Hi Sam.", None)  # a group agent's run is ours, known by its name
     client.next_run = 10
-    ch.handle(in_group(SAM, "Fulla, again", 2))
+    ch.handle(in_group(SAM, "@pls again", 2))
     assert client.messages[-1][0] == name and pushes == [1]  # no new directory, no new push
     client.next_run = 11
     ch.handle(from_sam("hi", message_id=3))
@@ -1486,7 +1488,7 @@ def test_a_group_whose_agent_is_not_on_the_server_yet_is_answered_by_the_shared_
     client = FakeClient()
     ch, _sg, client, _ = make_group(tmp_path, client=client, groups=store)
     client.refuse_agents = {"fulla-group-"}  # any group agent: Norns has none yet
-    ch.handle(in_group(SAM, "Fulla, hi", 1))
+    ch.handle(in_group(SAM, "@pls hi", 1))
     assert client.messages[-1][0] == "fulla-social" and ch.state.origins["9"] == "signal:group:abc"
 
 

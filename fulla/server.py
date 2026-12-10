@@ -1,4 +1,4 @@
-"""One HTTP surface for everything that reaches Fulla.
+"""One HTTP surface for everything that reaches pls.
 
   POST /telegram       an update from Telegram's webhook, authenticated by
                        X-Telegram-Bot-Api-Secret-Token

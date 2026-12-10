@@ -4,7 +4,7 @@ issues, commits, files, search, one merge, and posting a review.
 The client takes a token (a string, or a function from a repository to
 one: a GitHub App's `token`, github_app.py) and a transport. It checks no
 allowlist: the app that calls it has already decided which repository the
-call may touch (Fulla resolves it from the group a run serves, and refuses
+call may touch (pls resolves it from the group a run serves, and refuses
 the rest before getting here). What comes back is structured where it can
 be (numbers, states, logins, shas); the free text a stranger wrote (titles,
 bodies, comments, branch and check names) is the caller's to mark as

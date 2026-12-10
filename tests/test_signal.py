@@ -219,17 +219,17 @@ def test_poll_hands_every_message_over_and_skips_receipts(monkeypatch):
 
 def test_mentions_are_listed_and_put_back_into_the_text():
     payload = envelope({"message": "￼ you alive? ask ￼ too",
-                        "mentions": [{"name": "Fulla", "number": FULLA, "uuid": "u-f", "start": 0, "length": 1},
+                        "mentions": [{"name": "pls", "number": FULLA, "uuid": "u-f", "start": 0, "length": 1},
                                      {"name": "Sam", "number": "+15550001111", "uuid": "u-s", "start": 17, "length": 1}]})
     inbound = parse_envelope(payload)
-    assert inbound.text == "@Fulla you alive? ask @Sam too"
+    assert inbound.text == "@pls you alive? ask @Sam too"
     assert inbound.mentions == [FULLA, "u-f", "+15550001111", "u-s"]
 
 
 def test_group_messages_name_the_group_and_send_goes_to_its_api_id():
     from fulla.signal import group_recipient
 
-    payload = envelope({"message": "Fulla, settle this", "groupInfo": {"groupId": "abc123==", "type": "DELIVER"}})
+    payload = envelope({"message": "@pls settle this", "groupInfo": {"groupId": "abc123==", "type": "DELIVER"}})
     payload["envelope"]["sourceName"] = "Sam"
     inbound = parse_envelope(payload)
     assert inbound.group and inbound.chat_id == "group:abc123==" and inbound.user_id == OWNER

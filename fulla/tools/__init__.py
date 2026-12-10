@@ -1,4 +1,4 @@
-"""Fulla's tools. Each module holds its dependencies at module level, set once by init()."""
+"""pls's tools. Each module holds its dependencies at module level, set once by init()."""
 
 from fulla import groupctx
 from fulla.gmail import Gmail
@@ -92,13 +92,13 @@ manager_tools = [
 # A message to the owner mid-turn, delivered as the final reply is (channel.say).
 # Owner-only by being the manager's, and by the run (runctx.current_is_manager).
 manager_tools += [send_message]
-# Fulla's own check-backs.
+# pls's own check-backs.
 manager_tools += [schedule_followup, list_followups, drop_followup, watch_environment]
-# Fulla's timers in Norns, the scheduled turns among them. Owner-only by being the manager's.
+# pls's timers in Norns, the scheduled turns among them. Owner-only by being the manager's.
 manager_tools += [list_triggers, set_trigger, drop_trigger]
 # One run by its id, for "what happened in run 938". Owner-only the same way.
 manager_tools += [norns_run]
-# Who else may talk to Fulla, and where. Owner-only by being the manager's.
+# Who else may talk to pls, and where. Owner-only by being the manager's.
 manager_tools += [allow_person, drop_person, list_people, allow_group, drop_group]
 # The owner's machines: what each is for, and forgetting one. Owner-only the same way.
 manager_tools += [list_machines, describe_machine, forget_machine]
@@ -149,7 +149,7 @@ GROUP_TOOL_SETS: dict[str, list] = {
     "coding": [schedule_group_followup],
 }
 group_reminder_tools = [now]
-# The owner's public Fulla, for strangers on their site (public.py). Nothing
+# The owner's public pls, for strangers on their site (public.py). Nothing
 # of the owner's: their own site, a note to them, and a meeting request they
 # decide. Adding a tool here is a decision about what anyone on the internet
 # can reach.

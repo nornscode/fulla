@@ -11,7 +11,7 @@ Telegram is recorded the same way (`channel.py`). The manager reads it with
 Kept small on purpose, in `location.json`: the latest fix only, the last few
 region crossings, the places the owner named, and the time zone the owner
 is in (`zone`, kept by `follow.ZoneFollower`; `here.zone` reads it). No track history: "where
-was I on Tuesday" is not something Fulla needs to be able to answer, and
+was I on Tuesday" is not something pls needs to be able to answer, and
 what is not kept cannot leak. `forget` wipes the fix and the crossings.
 """
 

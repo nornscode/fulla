@@ -1,7 +1,7 @@
 """The inner lock on the Bubbo coding tools: whose sandbox is whose.
 
 The coding tools (`provision_environment` and the rest) are served by the
-Bubbo worker (nornscode/bubbo), not by this one, so no Fulla tool sits in
+Bubbo worker (nornscode/bubbo), not by this one, so no pls tool sits in
 front of them and `groupctx` cannot refuse from inside. What this worker
 does hold is every LLM call of the manager and of each group's agent: the
 model's tool calls pass through `wake.ServingNorns` on their way to Norns.

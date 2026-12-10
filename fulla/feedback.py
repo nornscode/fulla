@@ -1,11 +1,11 @@
-"""Feedback: what the owner said Fulla could have done better.
+"""Feedback: what the owner said pls could have done better.
 
-Not a directive (Fulla can't always act on it) and not a fact (it's about Fulla,
+Not a directive (pls can't always act on it) and not a fact (it's about pls,
 not the world). A note for the humans: periodically the list is read and each
 item becomes a prompt change, a new tool, a standing instruction, or a
 won't-do, and is marked resolved with that outcome. The owner resolves one
 by saying so in their chat (`resolve_feedback`) or with `fulla-feedback` on
-the machine. A nightly shipping check, when Fulla's own repository is among
+the machine. A nightly shipping check, when pls's own repository is among
 the owner's sources, notes which items a recent commit appears to address
 (`mark_shipped`); the note closes nothing.
 """

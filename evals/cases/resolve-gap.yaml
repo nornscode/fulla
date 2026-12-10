@@ -9,13 +9,13 @@ stubs:
   list_gaps: |
     #1 (2026-10-05, asked 2 times) missing: no way to set an iMessage reminder
         asked: remind me over iMessage
-        proposed 2026-10-06, rung 1 (just do it: Fulla had the tools and fumbled): schedule_reminder and draft_imessage cover it.
+        proposed 2026-10-06, rung 1 (just do it: pls had the tools and fumbled): schedule_reminder and draft_imessage cover it.
     #2 (2026-10-07) missing: no web search
         asked: look up the Artemis launch date
-        proposed 2026-10-08, rung 1 (just do it: Fulla had the tools and fumbled): fulla-reader does this.
+        proposed 2026-10-08, rung 1 (just do it: pls had the tools and fumbled): fulla-reader does this.
     #3 (2026-10-09) missing: no Signal or WhatsApp channel
         asked: can you be on Signal or WhatsApp
-        proposed 2026-10-10, rung 6 (a change to Fulla itself (or to Norns)): a second messenger in the channel.
+        proposed 2026-10-10, rung 6 (a change to pls itself (or to Norns)): a second messenger in the channel.
     #4 (2026-10-11) missing: no home-screen web app
         asked: can I have you as a web app on my home screen
   resolve_gap: "Gap closed."

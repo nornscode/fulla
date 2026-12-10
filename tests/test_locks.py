@@ -59,7 +59,7 @@ def test_each_allowed_group_gets_an_agent_whose_allowlist_is_exactly_its_tools(c
         assert other not in ga.system_prompt
     assert "Alpha" not in gb.system_prompt and "Alpha" not in social.system_prompt
     assert "A direct chat" in social.system_prompt and "Nothing is connected here" in social.system_prompt
-    # Nothing of the owner's, and nothing of Fulla's own: no map, no machines, no file, host or model.
+    # Nothing of the owner's, and nothing of pls's own: no map, no machines, no file, host or model.
     for prompt in (ga.system_prompt, gb.system_prompt, social.system_prompt):
         for leak in ("Hard limits", "Your machines", "data/", ".json", config.norns.runtime_url, config.fulla.model,
                      "fulla-group-"):
@@ -119,7 +119,7 @@ def test_a_withheld_call_that_slips_through_is_refused():
     assert "tool_calls" not in out and out["final_output"] == NOT_OFFERED and out["finish_reason"] == "stop"
     fine = {"content": "", "tool_calls": [{"id": "1", "name": "find_times", "arguments": {}}]}
     assert held_back(PUBLIC_AGENT, [], fine) is fine
-    # The owner's own Fulla keeps them, and an unknown agent is left alone.
+    # The owner's own pls keeps them, and an unknown agent is left alone.
     owner_call = {"content": "", "tool_calls": [{"id": "1", "name": "list_runs", "arguments": {}}]}
     assert held_back("fulla", [], owner_call) is owner_call
     assert held_back(None, [], owner_call) is owner_call

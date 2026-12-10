@@ -116,7 +116,7 @@ def _block(text: str) -> str:
     return "\n".join(lines)
 
 
-# What a message without text carries, as the manager is told it. Fulla can
+# What a message without text carries, as the manager is told it. pls can
 # see none of it yet, so the note says so and the caption goes with it.
 # Animation before document: Telegram sends a GIF with both keys.
 _ATTACHMENTS = (

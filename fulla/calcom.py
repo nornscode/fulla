@@ -1,8 +1,8 @@
-"""Cal.com, for the public Fulla's meetings: free slots, a pending booking, and the owner's decision.
+"""Cal.com, for the public pls's meetings: free slots, a pending booking, and the owner's decision.
 
 The event type is the owner's, set to require confirmation, so a booking a
 visitor asks for is `pending` until the owner decides. Cal.com sends the
-invites and the emails; Fulla never writes to a calendar itself.
+invites and the emails; pls never writes to a calendar itself.
 """
 
 from __future__ import annotations

@@ -1,4 +1,4 @@
-"""Gaps: things the owner asked for that Fulla cannot do.
+"""Gaps: things the owner asked for that pls cannot do.
 
 Not feedback (a critique of how it worked, for the humans) and not a
 directive. A gap is a missing capability: what the owner asked, in their
@@ -7,7 +7,7 @@ new words rather than a second entry, so how often it bites is on record.
 
 The nightly review reads the open gaps and, for each, names the lowest rung
 of the ladder (`RUNGS`, below) that would close it and proposes a fix. It
-proposes only: nothing here starts a build or changes anything. When Fulla's
+proposes only: nothing here starts a build or changes anything. When pls's
 own repository is among the owner's sources, a nightly shipping check reads
 its recent commits and notes which gaps one appears to address (`mark_shipped`):
 a note, not a close, since a commit is a claim in someone else's words. A gap
@@ -27,12 +27,12 @@ from fulla.db import Database, Table
 
 # The ladder, from the self-improvement design. The review picks the lowest that fits.
 RUNGS = {
-    1: "just do it: Fulla had the tools and fumbled",
+    1: "just do it: pls had the tools and fumbled",
     2: "a directive or a line of the soul",
-    3: "an agent defined from tools Fulla has",
+    3: "an agent defined from tools pls has",
     4: "allowlist a tool that already exists",
     5: "a new tool, additive only",
-    6: "a change to Fulla itself (or to Norns)",
+    6: "a change to pls itself (or to Norns)",
 }
 
 

@@ -17,19 +17,19 @@ from fulla.tmux import valid_host
 @dataclass
 class ChannelConfig:
     primary: str  # "telegram" | "signal": the messenger that gets what has no origin (scheduled turns)
-    social_daily_cap: int = 50  # messages a day Fulla answers in any one friends' conversation or group
+    social_daily_cap: int = 50  # messages a day pls answers in any one friends' conversation or group
     group_context: int = 8  # group messages before an addressed one that go with it, as untrusted context; 0 for none
 
 
 @dataclass
 class SignalConfig:
     api_url: str
-    number: str  # Fulla's, E.164
-    owner: str  # who may talk to Fulla: number and/or account id, comma-separated
+    number: str  # pls's, E.164
+    owner: str  # who may talk to pls: number and/or account id, comma-separated
 
     @property
     def owner_number(self) -> str:
-        """The owner's number, which is where Fulla sends: the first
+        """The owner's number, which is where pls sends: the first
         identifier that looks like one, else the first there is."""
         ids = [o.strip() for o in self.owner.split(",") if o.strip()]
         return next((o for o in ids if o.startswith("+")), ids[0] if ids else "")
@@ -41,8 +41,8 @@ class SmsConfig:
 
     account_sid: str
     auth_token: str
-    number: str  # Fulla's, E.164
-    owner: str  # the owner's, E.164: the only number whose texts Fulla reads
+    number: str  # pls's, E.164
+    owner: str  # the owner's, E.164: the only number whose texts pls reads
 
 
 @dataclass
@@ -72,8 +72,8 @@ class FullaConfig:
     secret: str = ""  # encrypts groups' credentials at rest (FULLA_SECRET); empty means none can be stored
     github_app_id: str = ""  # a GitHub App's id (FULLA_GITHUB_APP_ID); with the key, it replaces stored GitHub tokens
     github_app_key: str = ""  # its private key, PEM (FULLA_GITHUB_APP_KEY)
-    repo: str = ""  # Fulla's own repository, owner/name (FULLA_REPO); empty means Fulla is not told
-    commit: str = ""  # the commit Fulla is running, baked in at build (FULLA_COMMIT); empty when unknown
+    repo: str = ""  # pls's own repository, owner/name (FULLA_REPO); empty means pls is not told
+    commit: str = ""  # the commit pls is running, baked in at build (FULLA_COMMIT); empty when unknown
     gmail_address: str = ""  # the owner's Gmail address (FULLA_GMAIL_ADDRESS); with the password, mail_* is on
     gmail_app_password: str = field(default="", repr=False)  # a Google app password (FULLA_GMAIL_APP_PASSWORD)
 
@@ -107,7 +107,7 @@ class HostConfig:
 
 @dataclass
 class PublicConfig:
-    """The owner's public Fulla (fulla-public): strangers on the owner's site,
+    """The owner's public pls (fulla-public): strangers on the owner's site,
     through the norns-chat gateway. Off unless `enabled`."""
 
     enabled: bool = False
@@ -138,7 +138,7 @@ class Config:
     @property
     def owners(self) -> dict[str, int | str]:
         """The owner's chat id on each messenger that is configured. Any
-        number may be: Fulla listens on every one and answers where it was
+        number may be: pls listens on every one and answers where it was
         spoken to."""
         owners: dict[str, int | str] = {}
         if self.telegram.bot_token and self.telegram.user_id:

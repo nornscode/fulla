@@ -1,4 +1,4 @@
-"""Fulla's own check-backs are runs, like reminders, but they never reach the owner.
+"""pls's own check-backs are runs, like reminders, but they never reach the owner.
 
 A follow-up run of the `fulla-followup` agent sleeps on `wait` until due, then
 `deliver_followup` posts "[scheduled] follow-up: <what>" into the manager's

@@ -106,10 +106,10 @@ def test_fetch_caps_size_and_length(net):
     routes["https://example.com/big.txt"] = httpx.Response(
         200, headers={"content-type": "text/plain"}, content=b"a" * (3 * 1024 * 1024))
     routes["https://example.com/data.json"] = httpx.Response(
-        200, headers={"content-type": "application/json"}, content=b'{"name": "Fulla"}')
+        200, headers={"content-type": "application/json"}, content=b'{"name": "pls"}')
     out = web.fetch_url.handler("https://example.com/big.txt")
     assert "[truncated]" in out and len(out) < web.MAX_CHARS + 300
-    assert '"name": "Fulla"' in web.fetch_url.handler("https://example.com/data.json")
+    assert '"name": "pls"' in web.fetch_url.handler("https://example.com/data.json")
 
 
 def test_search_is_off_without_a_key(net):

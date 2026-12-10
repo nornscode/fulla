@@ -65,7 +65,7 @@ def asked(*calls):
 
 def answered(cid, content):
     """The messages a turn carries after a call `cid` returned `content`."""
-    return [{"role": "user", "content": "Fulla, fix the typo"},
+    return [{"role": "user", "content": "@pls fix the typo"},
             {"role": "assistant", "content": "", "tool_calls": [{"id": cid, "name": CALLS[cid], "arguments": {}}]},
             {"role": "tool", "tool_call_id": cid, "content": content}]
 
@@ -201,7 +201,7 @@ def test_the_worker_holds_the_models_calls_to_the_group(tmp_path, monkeypatch):
                         lambda self: [SimpleNamespace(id=1, name="fulla"),
                                       SimpleNamespace(id=12, name=group_agent_name(testing))])
     worker = ServingNorns("http://unused", api_key="k", coding=g)
-    task = {"agent_id": 12, "system_prompt": "You are Fulla.", "tools": [], "messages": []}
+    task = {"agent_id": 12, "system_prompt": "You are pls.", "tools": [], "messages": []}
     assert asyncio.run(worker._handle_llm_task(task))["final_output"] == REPO_NOT_HERE
     assert "tool_calls" in asyncio.run(worker._handle_llm_task(dict(task, agent_id=1)))  # the owner's
     # An agent the server does not know is no scope.
@@ -244,7 +244,7 @@ def test_a_check_back_is_indexed_under_its_group(tmp_path):
 
 def test_a_check_back_comes_back_into_the_groups_conversation_and_is_not_posted(tmp_path):
     ch, sg, client, index = make_group(tmp_path, client=FakeClient())
-    ch.handle(in_group("+16045550111", "Fulla, fix the typo in widgets", 1))  # run 9 at the group
+    ch.handle(in_group("+16045550111", "@pls fix the typo in widgets", 1))  # run 9 at the group
     ch.handle_event(event("run.completed", 9, agent_id=SOCIAL, conversation_id=77, output="Starting a sandbox."))
     sent = len(sg.sent)
     index[70] = {"what": "env_1: start the job", "due_at": "2026-11-17T12:00", "parent": 9, "followup": True}

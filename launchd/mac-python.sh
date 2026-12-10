@@ -1,7 +1,7 @@
 #!/bin/sh
 # Give the Mac worker a Python of its own, so the macOS permissions it needs
 # (Full Disk Access, Accessibility, Automation) are granted to a binary only
-# Fulla runs, not to uv's shared interpreter that every `uv run` program uses.
+# pls runs, not to uv's shared interpreter that every `uv run` program uses.
 #
 # Copies a uv-managed CPython into ~/Library/Application Support/Fulla/python,
 # re-signs it ad hoc under its own identifier, and builds the worker's venv on

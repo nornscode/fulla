@@ -1,4 +1,4 @@
-"""Queueing a Mac task starts a run; the index says which runs are Fulla's."""
+"""Queueing a Mac task starts a run; the index says which runs are pls's."""
 
 from dataclasses import dataclass, field
 

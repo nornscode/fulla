@@ -1,4 +1,4 @@
-"""Fulla over text messages, through Twilio.
+"""pls over text messages, through Twilio.
 
 Twilio holds the number. It can be the one Signal is registered on: Signal
 used it once, for its code, and a text to it lands at Twilio, not Signal.
@@ -199,7 +199,7 @@ def parse_webhook(params: dict) -> Inbound | None:
     """Turn the form Twilio POSTs for an incoming message into an Inbound,
     or None if it is not one: a status callback, a request with no sender
     or no content. SMS has no groups, no quoting and no reactions, so an
-    Inbound is always a text from one number to Fulla's."""
+    Inbound is always a text from one number to pls's."""
     sender = (params.get("From") or "").strip()
     sid = (params.get("MessageSid") or params.get("SmsSid") or "").strip()
     if not sender or not sid:
@@ -216,7 +216,7 @@ class Sms:
     buttons = False
 
     def __init__(self, account_sid: str, auth_token: str, number: str, owner: str):
-        """`owner` is the only number whose texts reach Fulla. Everyone else
+        """`owner` is the only number whose texts reach pls. Everyone else
         is dropped by the channel."""
         self.account_sid = account_sid
         self.auth_token = auth_token

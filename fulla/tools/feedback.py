@@ -1,4 +1,4 @@
-"""Note what the owner said Fulla could have done better, and resolve it on
+"""Note what the owner said pls could have done better, and resolve it on
 the owner's word."""
 
 # Module state is set by init() before any tool runs; it is None only before then.

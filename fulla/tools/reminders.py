@@ -49,8 +49,8 @@ def init(*, client: NornsClient, data_dir: Path, timezone: str, api: NornsApi | 
 
 
 def known(run_id: int) -> bool:
-    """Whether Fulla scheduled this run. The channel relays reminder runs only
-    if it did; a run of the reminder agent started some other way is not Fulla's."""
+    """Whether pls scheduled this run. The channel relays reminder runs only
+    if it did; a run of the reminder agent started some other way is not pls's."""
     return _index is not None and _index.get(run_id) is not None
 
 

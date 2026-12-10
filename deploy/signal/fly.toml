@@ -1,5 +1,5 @@
-# Fulla's Signal account, as one always-on machine beside the Fulla app.
-# No public service: Fulla reaches it at http://fulla-signal.internal:8080.
+# pls's Signal account, as one always-on machine beside the pls app.
+# No public service: pls reaches it at http://fulla-signal.internal:8080.
 # json-rpc mode keeps one signal-cli daemon alive, which is what receiving
 # in real time needs; the JVM wants about 1GB.
 app = 'fulla-signal'
@@ -8,7 +8,7 @@ primary_region = 'yyz'
 [build]
   dockerfile = 'Dockerfile'
 
-# Secrets (`fly secrets set -a fulla-signal`): SIGNAL_NUMBER (Fulla's, E.164)
+# Secrets (`fly secrets set -a fulla-signal`): SIGNAL_NUMBER (pls's, E.164)
 # and FULLA_SIGNAL_SECRET (from `fulla-signal-secret`). The forwarder idles
 # until both are set.
 [env]

@@ -1,6 +1,6 @@
 #!/bin/sh
 # Deploy the Mac worker: fast-forward the checkout to origin/main and, if it
-# moved, sync dependencies into Fulla's own venv (mac-python.sh) and restart
+# moved, sync dependencies into pls's own venv (mac-python.sh) and restart
 # the launchd job. Run by
 # com.fulla.mac.update.plist every hour, or by hand after a merge.
 # The checkout this runs in must stay on main with no local edits.

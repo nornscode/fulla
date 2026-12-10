@@ -1,8 +1,8 @@
-"""Each allowed group's own state: a directory of Fulla's, `data/groups/<id>/`.
+"""Each allowed group's own state: a directory of pls's, `data/groups/<id>/`.
 
-`PeopleStore` keeps the door: who is heard, and which groups Fulla may
+`PeopleStore` keeps the door: who is heard, and which groups pls may
 speak in. This store owns what a group has once it is through the door,
-in a directory named by a short id of Fulla's own, because a group's
+in a directory named by a short id of pls's own, because a group's
 address can change (Signal group ids and Telegram chat ids both have):
 
 - `group.json`: the address and name as the people store knows them, the

@@ -74,9 +74,9 @@ def _scope_for_current_run() -> str:
 
 
 def known(run_id: int) -> dict | None:
-    """The reminder Fulla scheduled under this run id, with the run that
+    """The reminder pls scheduled under this run id, with the run that
     scheduled it (`parent`), or None: a run of the agent started some other
-    way is not Fulla's and is not relayed."""
+    way is not pls's and is not relayed."""
     return _index.get(run_id) if _index is not None else None
 
 

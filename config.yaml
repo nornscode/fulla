@@ -1,30 +1,30 @@
 channel:
-  # Fulla listens on every messenger configured below (telegram, signal,
+  # pls listens on every messenger configured below (telegram, signal,
   # sms) and answers where it was spoken to. The primary one gets what has
   # no origin: the morning brief, reminders, anything scheduled. The
   # standing conversation is keyed by it, so changing it starts the chat over.
   primary: ${FULLA_CHANNEL:-telegram}
-  # How many messages a day Fulla answers in any one friends' chat or group
+  # How many messages a day pls answers in any one friends' chat or group
   # (people.json, allowed by the owner from chat). Other people can run up
   # the bill; this is the ceiling per conversation.
   social_daily_cap: ${FULLA_SOCIAL_DAILY_CAP:-50}
-  # When addressed in a group, Fulla reads the messages before it, this many
+  # When addressed in a group, pls reads the messages before it, this many
   # at most and none older than two hours, so "us" and "that" mean something.
-  # They reach Fulla as untrusted text. 0 gives it the addressed message alone.
+  # They reach pls as untrusted text. 0 gives it the addressed message alone.
   group_context: ${FULLA_GROUP_CONTEXT:-8}
 
 signal:
   # The signal-cli machine (deploy/signal/), over Fly's private network.
   api_url: ${FULLA_SIGNAL_URL:-http://fulla-signal.internal:8080}
-  # Fulla's own number, registered there, E.164.
+  # pls's own number, registered there, E.164.
   number: ${FULLA_SIGNAL_NUMBER:-}
-  # Who may talk to Fulla: the owner's number, their Signal account id, or
+  # Who may talk to pls: the owner's number, their Signal account id, or
   # both, comma-separated. Everyone else is dropped.
   owner: ${FULLA_SIGNAL_OWNER:-}
 
 sms:
-  # Text messages through Twilio. The number is Fulla's (it can be the one
-  # Signal is registered on), the owner's is the only one Fulla reads. All
+  # Text messages through Twilio. The number is pls's (it can be the one
+  # Signal is registered on), the owner's is the only one pls reads. All
   # four or none; the auth token also signs Twilio's webhook.
   account_sid: ${TWILIO_ACCOUNT_SID:-}
   auth_token: ${TWILIO_AUTH_TOKEN:-}
@@ -59,7 +59,7 @@ fulla:
   # "Secret address in iCal format". Leave empty for no calendar.
   calendars: ${FULLA_CALENDARS:-}
   # The Fly app's public URL. Only machine workers (`fulla-mac`, `fulla-host`)
-  # read it: they announce themselves there, which is how Fulla learns a machine exists.
+  # read it: they announce themselves there, which is how pls learns a machine exists.
   url: ${FULLA_URL:-}
   # Brave Search API key, for the reader's `web_search`. Empty: search is off;
   # reading a page someone links still works.
@@ -71,24 +71,24 @@ fulla:
   # A GitHub App of your own, in place of a GitHub token per group: its app id
   # and its private key (the PEM file's text; newlines may be written as \n, or
   # the whole file base64-encoded). Install the app on the repositories you
-  # connect. Fulla mints an hour-long token for one repository at a time, only
+  # connect. pls mints an hour-long token for one repository at a time, only
   # for a repository among that group's sources. Both empty: stored tokens are used.
   github_app_id: ${FULLA_GITHUB_APP_ID:-}
   github_app_key: ${FULLA_GITHUB_APP_KEY:-}
-  # Fulla's own repository, owner/name. Connect it to "me" with a token and Fulla
-  # reads its own code: what changed, whether a gap has shipped. Empty: Fulla is not told.
+  # pls's own repository, owner/name. Connect it to "me" with a token and pls
+  # reads its own code: what changed, whether a gap has shipped. Empty: pls is not told.
   repo: ${FULLA_REPO:-nornscode/fulla}
   # The owner's Gmail, read-only over IMAP (docs/email.md): the address and a
   # Google app password (myaccount.google.com/apppasswords; needs 2-Step
   # Verification). Both empty: no mail tools. The password opens the whole
-  # mailbox, so keep it a Fly secret; Fulla's code only ever reads.
+  # mailbox, so keep it a Fly secret; pls's code only ever reads.
   gmail_address: ${FULLA_GMAIL_ADDRESS:-}
   gmail_app_password: ${FULLA_GMAIL_APP_PASSWORD:-}
-  # The commit Fulla is running, set by the Dockerfile from CI's build arg. Empty: unknown.
+  # The commit pls is running, set by the Dockerfile from CI's build arg. Empty: unknown.
   commit: ${FULLA_COMMIT:-}
 
 public:
-  # The owner's public Fulla: strangers on the owner's site, through the
+  # The owner's public pls: strangers on the owner's site, through the
   # norns-chat gateway (github.com/nornscode/norns-chat). It is a separate
   # agent, fulla-public, with none of the owner's facts, calendar, reminders,
   # machines or soul; what it knows about the owner is the profile below.
@@ -113,11 +113,11 @@ mac:
   # Read only by the Mac worker (`fulla-mac`). Apps `mac_applescript` may address;
   # every other app is refused, as is `do shell script`.
   applescript_apps: ${FULLA_MAC_APPS:-Things3,Reminders,Notes,Calendar}
-  # Who Fulla may iMessage, "Name=+16475550100,Other=them@icloud.com". Empty: sending is off.
+  # Who pls may iMessage, "Name=+16475550100,Other=them@icloud.com". Empty: sending is off.
   imessage_allow: ${FULLA_IMESSAGE_ALLOW:-}
   # The Reminders list `mac_reminders_create` uses when none is named.
   reminders_list: ${FULLA_REMINDERS_LIST:-Reminders}
-  # tmux sessions Fulla may read and type into, by name; "*" for all. Empty: off.
+  # tmux sessions pls may read and type into, by name; "*" for all. Empty: off.
   tmux_sessions: ${FULLA_TMUX_SESSIONS:-}
   # FULLA_SHELL=1 turns on `mac_exec` and the file tools: commands and files on the Mac,
   # as the worker's own user. Empty: off, and the tools refuse.
@@ -125,7 +125,7 @@ mac:
   # This machine's own id, written by `fulla-mac install`; its name stays with it.
   machine_id: ${FULLA_MACHINE_ID:-}
 
-  # The Shortcuts folder holding the home automations Fulla may run (`mac_home_run`).
+  # The Shortcuts folder holding the home automations pls may run (`mac_home_run`).
   # Shortcuts anywhere else are out of reach.
   home_folder: ${FULLA_MAC_HOME_FOLDER:-Fulla Home}
 

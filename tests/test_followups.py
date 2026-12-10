@@ -1,4 +1,4 @@
-"""Follow-ups: Fulla's own check-backs, delivered once into the standing conversation."""
+"""Follow-ups: pls's own check-backs, delivered once into the standing conversation."""
 
 from dataclasses import dataclass, field
 

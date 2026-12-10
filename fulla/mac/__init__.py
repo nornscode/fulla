@@ -1,4 +1,4 @@
-"""Fulla's hands on the owner's Mac.
+"""pls's hands on the owner's Mac.
 
 A second, tools-only Norns worker runs on the Mac under launchd and serves
 the `mac_*` tools: Things, Apple Reminders, iMessage, notifications, and AppleScript

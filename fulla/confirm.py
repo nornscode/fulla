@@ -1,4 +1,4 @@
-"""Confirm cards: something Fulla proposed that happens only when the owner
+"""Confirm cards: something pls proposed that happens only when the owner
 approves it in the chat.
 
 A proposal is a kind and a payload. The channel posts it as a card with
@@ -24,7 +24,7 @@ digest. Only an approved, unclaimed confirmation is handed out, and only
 once, so the model that carries the id can trigger the action but never
 choose its content.
 
-Depends on nothing of Fulla's but `hosts.sign`, so a machine worker can
+Depends on nothing of pls's but `hosts.sign`, so a machine worker can
 import it.
 """
 
@@ -107,7 +107,7 @@ def claim(url: str, api_key: str, confirm_id: str, pinned: str, *, timeout: floa
                           headers={"Content-Type": "application/json",
                                    "X-Norns-Signature": sign(api_key, body)})
     except httpx.HTTPError as e:
-        raise ClaimRefused(f"could not reach Fulla: {e}") from e
+        raise ClaimRefused(f"could not reach pls: {e}") from e
     if resp.status_code != 200:
         try:
             reason = resp.json().get("error") or resp.text

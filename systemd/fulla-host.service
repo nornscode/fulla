@@ -1,4 +1,4 @@
-# Fulla's host worker, kept alive by systemd as a user service. `uv run
+# pls's host worker, kept alive by systemd as a user service. `uv run
 # fulla-host install` fills this in (REPO, UV, ENV_FILE) and enables it; by hand:
 #   mkdir -p ~/.config/systemd/user
 #   sed "s|REPO|$PWD|g; s|UV|$(which uv)|g; s|ENV_FILE|$HOME/.config/fulla/host.env|g" systemd/fulla-host.service > ~/.config/systemd/user/fulla-host.service
@@ -6,7 +6,7 @@
 #   loginctl enable-linger $USER     # so it runs while you are logged out
 # Secrets live in ENV_FILE, not here.
 [Unit]
-Description=Fulla host worker
+Description=pls host worker
 After=network-online.target
 Wants=network-online.target
 

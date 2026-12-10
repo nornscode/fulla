@@ -2,7 +2,7 @@
 
 Telegram (`telegram.py`), Signal (`signal.py`) and SMS (`sms.py`) each give
 the channel the same small surface: send a message and get back something
-that names it, change or take down a message by that name, show that Fulla
+that names it, change or take down a message by that name, show that pls
 is typing, react. A messenger that cannot do one of these does nothing for
 it (a text cannot be edited); the channel's bookkeeping is unchanged.
 Inbound is one shape too, and says which transport it came in on; the
@@ -83,7 +83,7 @@ class Transport(Protocol):
 
     def as_reaction(self, text: str) -> str | None:
         """The reaction a reply is, if it is nothing but one emoji this
-        messenger lets Fulla react with."""
+        messenger lets pls react with."""
 
     def poll(self, handler: Callable[[Inbound], None], stop) -> None:
         """Local dev: receive until `stop` is set, handing the owner's
