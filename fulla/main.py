@@ -38,7 +38,7 @@ import threading
 
 from norns import NornsClient
 
-from fulla import github_cards, here, imessage, linear_cards, mail_cards, runctx, tools
+from fulla import github_cards, here, imessage, linear_cards, runctx, tools
 from fulla.calcom import Calcom
 from fulla.calendar import Calendars
 from fulla.channel import Channel, ChannelState
@@ -63,7 +63,6 @@ from fulla.sms import Sms
 from fulla.soul import Soul
 from fulla.telegram import Telegram
 from fulla.tools import group_reminders, mac_queue, public, reminders
-from fulla.tools.mail import current as mail_current
 from fulla.tools.public import MEETING_AGENT
 from fulla.wake import ServingNorns, declare_agent
 from fulla.worker import build_agents, group_agents, manager_prompt
@@ -187,8 +186,7 @@ def _setup(config: Config):
         group_reminder_known=group_reminders.known,
         people=people, owner_ids=config.owner_ids, owner_name=config.fulla.owner_name,
         social_cap=config.channel.social_daily_cap, group_context=config.channel.group_context,
-        confirm_kinds=[imessage.kind(api), imessage.draft_kind(), *github_cards.kinds(groups), linear_cards.kind(groups),
-                       mail_cards.kind(mail_current)],
+        confirm_kinds=[imessage.kind(api), imessage.draft_kind(), *github_cards.kinds(groups), linear_cards.kind(groups)],
         groups=groups, push_groups=push_groups, location=location,
         meeting_agent=MEETING_AGENT if config.public.enabled and config.public.meetings else "",
         meeting_known=public.known,
