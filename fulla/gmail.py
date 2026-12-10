@@ -365,25 +365,45 @@ class Gmail:
                 found[i] = uids[0]
         return found
 
+    def _threads(self, conn: ReadOnlyIMAP, uids: list[bytes]) -> list[bytes]:
+        """Every message in the conversations `uids` belong to. Gmail's inbox
+        shows conversations, and its Archive, labels and read state act on the
+        whole one: a conversation stays in the inbox while any message in it
+        still has \\Inbox."""
+        typ, data = conn.uid("FETCH", b",".join(uids).decode(), "(X-GM-THRID)")
+        thrids = {m.group(1) for item in (data or []) if typ == "OK"
+                  for m in [_META["thrid"].search(item[0] if isinstance(item, tuple) else item or b"")] if m}
+        out = set(uids)
+        for t in sorted(thrids):
+            out.update(self._uids(conn, "X-GM-THRID", t.decode()))
+        return sorted(out, key=int)
+
     def change(self, ids: list[str], *, add_labels: Sequence[str] = (), remove_labels: Sequence[str] = (),
-               add_flags: Sequence[str] = (), remove_flags: Sequence[str] = ()) -> list[str]:
-        """Add and remove labels (`label_arg` names) and flags (\\Seen, \\Flagged)."""
+               add_flags: Sequence[str] = (), remove_flags: Sequence[str] = ()) -> tuple[list[Summary], int]:
+        """Add and remove labels (`label_arg` names) and flags (\\Seen, \\Flagged)
+        on the conversations the messages `ids` belong to, as Gmail does. Returns
+        the messages found (asked for, not the rest of their conversations) and
+        how many messages changed in all."""
         stores = [("+X-GM-LABELS", [label_arg(n) for n in add_labels]),
                   ("-X-GM-LABELS", [label_arg(n) for n in remove_labels]),
                   ("+FLAGS", list(add_flags)), ("-FLAGS", list(remove_flags))]
         conn = self._open(write=True)
         try:
             found = self._find(conn, ids)
-            if found:
-                uidset = b",".join(found.values()).decode()
-                for item, values in stores:
-                    if values:
-                        typ, _ = conn.uid("STORE", uidset, item, "(" + " ".join(values) + ")")
-                        if typ != "OK":
-                            raise LookupError("Gmail refused the change")
+            if not found:
+                return [], 0
+            heads = "BODY.PEEK[HEADER.FIELDS (FROM SUBJECT DATE)]"
+            summaries = [_summary(meta, raw)[1] for meta, raw in self._fetch(conn, list(found.values()), heads)]
+            every = self._threads(conn, list(found.values()))
+            uidset = b",".join(every).decode()
+            for item, values in stores:
+                if values:
+                    typ, _ = conn.uid("STORE", uidset, item, "(" + " ".join(values) + ")")
+                    if typ != "OK":
+                        raise LookupError("Gmail refused the change")
         finally:
             _close(conn)
-        return list(found)
+        return summaries, len(every)
 
 
 def _close(conn: imaplib.IMAP4) -> None:

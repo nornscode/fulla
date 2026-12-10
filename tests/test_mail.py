@@ -287,7 +287,7 @@ class FilingGmail(FakeGmail):
 
     def change(self, ids, **change):
         self.changes.append((ids, change))
-        return [i for i in ids if i == "17"]
+        return [s for s in self.search("x", 10) if s.id in ids], 3
 
 
 @pytest.fixture
@@ -304,7 +304,41 @@ def test_archive_takes_mail_out_of_the_inbox(filing):
     g = filing
     out = mail.mail_archive.handler("17, 18 17")
     assert g.changes == [(["17", "18"], {"remove_labels": ["inbox"]})]
-    assert out == "Archived 1 message. No message with id 18."
+    assert out.startswith("Archived 1 message and the rest of their conversations (3 messages in all). "
+                          "No message with id 18.\n[Untrusted email headers")
+    assert "Landlord" in out  # what was archived, to report exactly that
+
+
+class FakeMailbox:
+    """A MailboxIMAP's answers: message 9 and 12 share conversation 500."""
+
+    def __init__(self):
+        self.calls = []
+
+    def uid(self, command, *args):
+        self.calls.append((command, *args))
+        if command == "FETCH" and args[1] == "(X-GM-THRID)":
+            return "OK", [b"1 (X-GM-THRID 500 UID 9)"]
+        if command == "SEARCH" and args[0] == "X-GM-THRID":
+            return "OK", [b"9 12"]
+        if command == "SEARCH":
+            return "OK", [b"9"]
+        if command == "FETCH":
+            raw = b"From: News <n@example.com>\r\nSubject: Sale\r\n\r\n"
+            return "OK", [(b"1 (X-GM-MSGID 77 X-GM-THRID 500 UID 9 BODY[HEADER.FIELDS (FROM)] {40}", raw), b")"]
+        return "OK", [b""]
+
+    def logout(self):
+        pass
+
+
+def test_archive_takes_the_whole_conversation_out_of_the_inbox(monkeypatch):
+    box = FakeMailbox()
+    g = Gmail("me@gmail.com", PASSWORD)
+    monkeypatch.setattr(g, "_open", lambda write=False: box)
+    found, touched = g.change(["77"], remove_labels=["inbox"])
+    assert [s.subject for s in found] == ["Sale"] and touched == 2
+    assert ("STORE", "9,12", "-X-GM-LABELS", "(\\Inbox)") in box.calls
 
 
 def test_labels_and_read(filing):
