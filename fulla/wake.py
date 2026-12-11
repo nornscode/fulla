@@ -252,7 +252,7 @@ class ServingNorns(Norns):
         (a group allowed since). Until that lookup works, the name is unknown:
         nothing is withheld, the channel's unstick is the guard, and the
         coding guard refuses."""
-        agent_id = task.get("agent_id")
+        agent_id = task.get("subagent_id")
         if agent_id is None:
             return None
         if self._agent_names is None or agent_id not in self._agent_names:
@@ -284,7 +284,7 @@ class ServingNorns(Norns):
         # was called from (runctx.current_run_id, current_is_manager) reads
         # them from the context the SDK's handler thread inherits.
         token = set_current_run(payload.get("run_id"))
-        atoken = set_current_agent(payload.get("agent_id"))
+        atoken = set_current_agent(payload.get("subagent_id"))
         manager_from(self._is_manager)
         try:
             return await super()._run_tool_task(ws, payload, tools_by_name)

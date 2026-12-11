@@ -201,11 +201,11 @@ def test_the_worker_holds_the_models_calls_to_the_group(tmp_path, monkeypatch):
                         lambda self: [SimpleNamespace(id=1, name="fulla"),
                                       SimpleNamespace(id=12, name=group_agent_name(testing))])
     worker = ServingNorns("http://unused", api_key="k", coding=g)
-    task = {"agent_id": 12, "system_prompt": "You are Fulla.", "tools": [], "messages": []}
+    task = {"subagent_id": 12, "system_prompt": "You are Fulla.", "tools": [], "messages": []}
     assert asyncio.run(worker._handle_llm_task(task))["final_output"] == REPO_NOT_HERE
-    assert "tool_calls" in asyncio.run(worker._handle_llm_task(dict(task, agent_id=1)))  # the owner's
+    assert "tool_calls" in asyncio.run(worker._handle_llm_task(dict(task, subagent_id=1)))  # the owner's
     # An agent the server does not know is no scope.
-    assert asyncio.run(worker._handle_llm_task(dict(task, agent_id=99)))["final_output"] == NOT_HERE
+    assert asyncio.run(worker._handle_llm_task(dict(task, subagent_id=99)))["final_output"] == NOT_HERE
 
 
 # --- the check-back -----------------------------------------------------------

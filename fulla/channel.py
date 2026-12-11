@@ -1511,37 +1511,37 @@ class Channel:
             failed = (event.get("error") or "failed") if kind == "run.failed" else None
             if self._confirm_outcome(run_id, event.get("output"), failed=failed):
                 return
-        if kind == "run.waiting" and (self._unattended(event.get("agent_id")) or self._is_social(event.get("agent_id"))):
+        if kind == "run.waiting" and (self._unattended(event.get("subagent_id")) or self._is_social(event.get("subagent_id"))):
             self._unstick(run_id, event.get("tool_call_id") or "")
             return
-        if not self._ours(run_id, event.get("agent_id"), event.get("conversation_id")):
+        if not self._ours(run_id, event.get("subagent_id"), event.get("conversation_id")):
             logger.info("run %s is not ours (agent %s, conversation %s); not relayed",
-                        run_id, event.get("agent_id"), event.get("conversation_id"))
+                        run_id, event.get("subagent_id"), event.get("conversation_id"))
             return
-        if self._is_social(event.get("agent_id")):
+        if self._is_social(event.get("subagent_id")):
             if kind == "run.completed":
                 self._relay_social(run_id, event.get("output"))
             elif kind == "run.failed":
                 self._relay_social(run_id, None, failed=event.get("error") or "failed")
             return
-        if event.get("agent_id") == self._our_agent_ids().get(self.group_reminder_agent):
+        if event.get("subagent_id") == self._our_agent_ids().get(self.group_reminder_agent):
             if kind == "run.completed":
                 self._relay_group_reminder(run_id, event.get("output"))
             elif kind == "run.failed":
                 self._relay_group_reminder(run_id, None, failed=event.get("error") or "failed")
             return
         if kind == "run.waiting":
-            if self._internal_wait(event.get("agent_id")):
+            if self._internal_wait(event.get("subagent_id")):
                 return
-            if self._on_a_timer(event.get("agent_id"), event.get("trigger_type")):
+            if self._on_a_timer(event.get("subagent_id"), event.get("trigger_type")):
                 self._unstick(run_id, event.get("tool_call_id") or "")
                 return
-            self._post_question(run_id, event["agent_id"], event["question"], event["tool_call_id"])
+            self._post_question(run_id, event["subagent_id"], event["question"], event["tool_call_id"])
         elif kind == "run.completed":
             self._relay(run_id, event.get("output"))
         elif kind == "run.failed":
             self._relay(run_id, None, failed=event.get("error") or "failed", cancelled=_cancelled(event))
-        if kind in ("run.completed", "run.failed") and self._is_manager(event.get("agent_id")):
+        if kind in ("run.completed", "run.failed") and self._is_manager(event.get("subagent_id")):
             self._flush()
 
     def reconcile(self) -> None:

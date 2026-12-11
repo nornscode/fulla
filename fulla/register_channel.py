@@ -35,15 +35,15 @@ def main(argv: list[str] | None = None) -> int:
         timeout=30,
     )
 
-    existing = next((w for w in norns.get("/api/v1/run_webhooks").json()["data"] if w["url"] == events_url), None)
+    existing = next((w for w in norns.get("/api/v2/run_webhooks").json()["data"] if w["url"] == events_url), None)
     if existing and args.recreate:
-        norns.delete(f"/api/v1/run_webhooks/{existing['id']}").raise_for_status()
+        norns.delete(f"/api/v2/run_webhooks/{existing['id']}").raise_for_status()
         existing = None
     if existing:
         print(f"Run webhook {existing['id']} already points at {events_url}; secret unchanged.")
         return 0
 
-    resp = norns.post("/api/v1/run_webhooks", json={"url": events_url})
+    resp = norns.post("/api/v2/run_webhooks", json={"url": events_url})
     if resp.status_code != 201:
         print(f"Creating the run webhook failed: {resp.status_code} {resp.text}", file=sys.stderr)
         return 1

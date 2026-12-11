@@ -67,7 +67,7 @@ def test_list_prunes_finished_tasks(tmp_path):
 def test_a_task_whose_run_norns_does_not_have_is_said_lost_once_then_forgotten(tmp_path):
     client = setup(tmp_path)
     mq.queue_for_mac.handler("first")
-    request = httpx.Request("GET", "http://norns/api/v1/runs/301")
+    request = httpx.Request("GET", "http://norns/api/v2/runs/301")
     gone = httpx.HTTPStatusError("404", request=request, response=httpx.Response(404, request=request))
     client.get_run = lambda run_id: (_ for _ in ()).throw(gone)
     out = mq.list_mac_queue.handler()

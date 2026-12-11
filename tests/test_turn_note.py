@@ -75,16 +75,16 @@ def test_serving_norns_withholds_builtins_from_the_reader_and_followups(monkeypa
     worker = ServingNorns("http://unused", api_key="k")
     builtins = [{"name": n} for n in ("wait", "ask_human", "launch_agent", "list_agents")]
 
-    reader = {"agent_id": 5, "system_prompt": "You read the web.", "messages": [],
+    reader = {"subagent_id": 5, "system_prompt": "You read the web.", "messages": [],
               "tools": builtins + [{"name": "now"}, {"name": "web_search"}, {"name": "fetch_url"}]}
     asyncio.run(worker._handle_llm_task(reader))
     assert seen[-1] == ["fetch_url", "now", "web_search"]
     assert len(reader["tools"]) == 7  # the task core sent is untouched
 
-    asyncio.run(worker._handle_llm_task(dict(reader, agent_id=4, tools=builtins + [{"name": "now"}])))
+    asyncio.run(worker._handle_llm_task(dict(reader, subagent_id=4, tools=builtins + [{"name": "now"}])))
     assert seen[-1] == ["now", "wait"]
 
-    asyncio.run(worker._handle_llm_task({"agent_id": 1, "system_prompt": MANAGER_PROMPT,
+    asyncio.run(worker._handle_llm_task({"subagent_id": 1, "system_prompt": MANAGER_PROMPT,
                                          "tools": builtins, "messages": []}))
     assert seen[-1] == ["ask_human", "launch_agent", "list_agents"]  # the manager never waits
     assert len(lookups) == 1  # resolved once
@@ -108,7 +108,7 @@ def test_the_manager_is_not_offered_ask_human_on_a_scheduled_turn(monkeypatch):
     tools = [{"name": n} for n in ("wait", "ask_human", "launch_agent", "now")]
 
     def offered(*messages, agent_id=1):
-        asyncio.run(worker._handle_llm_task({"agent_id": agent_id, "system_prompt": MANAGER_PROMPT,
+        asyncio.run(worker._handle_llm_task({"subagent_id": agent_id, "system_prompt": MANAGER_PROMPT,
                                              "tools": tools, "messages": list(messages)}))
         return seen[-1]
 
@@ -145,7 +145,7 @@ def test_serving_norns_withholds_nothing_when_agents_cannot_be_resolved(monkeypa
     monkeypatch.setattr(ServingNorns, "_list_agents", list_agents)
     worker = ServingNorns("http://unused", api_key="k")
     tools = [{"name": "ask_human"}, {"name": "now"}]
-    assert asyncio.run(worker._handle_llm_task({"agent_id": 5, "tools": tools, "messages": []})) == {"status": "ok"}
+    assert asyncio.run(worker._handle_llm_task({"subagent_id": 5, "tools": tools, "messages": []})) == {"status": "ok"}
     assert seen == [tools]
 
 

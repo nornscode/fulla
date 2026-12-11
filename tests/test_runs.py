@@ -14,7 +14,7 @@ from fulla.worker import build_agents
 
 
 def _status_error(code):
-    request = httpx.Request("GET", "http://norns/api/v1/runs/1")
+    request = httpx.Request("GET", "http://norns/api/v2/runs/1")
     return httpx.HTTPStatusError(str(code), request=request, response=httpx.Response(code, request=request))
 
 

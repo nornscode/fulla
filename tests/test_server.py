@@ -125,7 +125,7 @@ def test_health(server):
 
 def test_norns_event_with_good_signature_reaches_channel(server):
     channel, http = server
-    body = json.dumps({"type": "run.completed", "run_id": 3, "agent_id": 1, "output": "hi"}).encode()
+    body = json.dumps({"type": "run.completed", "run_id": 3, "subagent_id": 1, "output": "hi"}).encode()
     assert http.post("/norns/events", content=body, headers=signed(body)).status_code == 200
     assert channel.events == [json.loads(body)]
 

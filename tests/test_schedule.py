@@ -99,7 +99,7 @@ class FakeApi:
         return [t for t in self.triggers if agent_id is None or t.agent_id == agent_id]
 
     def _refused(self):
-        req = httpx.Request("POST", "http://norns/api/v1/triggers")
+        req = httpx.Request("POST", "http://norns/api/v2/triggers")
         resp = httpx.Response(422, json={"error": self.refuse}, request=req)
         raise httpx.HTTPStatusError("422", request=req, response=resp)
 
@@ -204,18 +204,18 @@ def test_the_client_speaks_norns_triggers():
     def handler(request: httpx.Request) -> httpx.Response:
         seen.append((request.method, request.url.path, dict(request.url.params),
                      request.read().decode() if request.content else ""))
-        if request.method == "GET" and request.url.path == "/api/v1/agents":
+        if request.method == "GET" and request.url.path == "/api/v2/subagents":
             return httpx.Response(200, json={"data": [{"id": 10, "name": "fulla"}]})
         if request.method == "GET":
             return httpx.Response(200, json={"data": [
-                {"id": 3, "agent_id": 10, "name": "morning-brief", "cron": "0 12 * * *",
+                {"id": 3, "subagent_id": 10, "name": "morning-brief", "cron": "0 12 * * *",
                  "message": "[scheduled] morning brief", "conversation_key": KEY, "enabled": True,
                  "last_fired_at": None, "inserted_at": "x", "updated_at": "x"}]})
         if request.method == "POST":
-            return httpx.Response(201, json={"data": {"id": 4, "agent_id": 10, "name": "n", "cron": "0 1 * * *",
+            return httpx.Response(201, json={"data": {"id": 4, "subagent_id": 10, "name": "n", "cron": "0 1 * * *",
                                                       "message": "m", "conversation_key": KEY, "enabled": False}})
         if request.method == "PATCH":
-            return httpx.Response(200, json={"data": {"id": 3, "agent_id": 10, "name": "morning-brief",
+            return httpx.Response(200, json={"data": {"id": 3, "subagent_id": 10, "name": "morning-brief",
                                                       "cron": "30 12 * * *", "message": "[scheduled] morning brief",
                                                       "conversation_key": KEY, "enabled": True}})
         return httpx.Response(404)
@@ -224,11 +224,11 @@ def test_the_client_speaks_norns_triggers():
     api._http = httpx.Client(base_url="http://norns", transport=httpx.MockTransport(handler))
     (t,) = api.list_triggers(10)
     assert t == Trigger(3, 10, "morning-brief", "0 12 * * *", "[scheduled] morning brief", KEY, True)
-    assert seen[-1][1:3] == ("/api/v1/triggers", {"agent_id": "10"})
+    assert seen[-1][1:3] == ("/api/v2/triggers", {"subagent_id": "10"})
     made = api.create_trigger(agent_id=10, name="n", cron="0 1 * * *", message="m", conversation_key=KEY, enabled=False)
-    assert made.enabled is False and '"agent_id":10' in seen[-1][3] and '"enabled":false' in seen[-1][3]
+    assert made.enabled is False and '"subagent_id":10' in seen[-1][3] and '"enabled":false' in seen[-1][3]
     assert api.update_trigger(3, cron="30 12 * * *").cron == "30 12 * * *"
-    assert seen[-1][:2] == ("PATCH", "/api/v1/triggers/3") and seen[-1][3] == '{"cron":"30 12 * * *"}'
+    assert seen[-1][:2] == ("PATCH", "/api/v2/triggers/3") and seen[-1][3] == '{"cron":"30 12 * * *"}'
     assert api.delete_trigger(99) is False
 
 

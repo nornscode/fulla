@@ -23,7 +23,7 @@ class FakeClient:
     def send_message(self, agent, content, *, conversation_key=None):
         if agent == "fulla" and self.busy:
             self.busy -= 1
-            request = httpx.Request("POST", "http://norns/api/v1/agents/1/messages")
+            request = httpx.Request("POST", "http://norns/api/v2/subagents/1/messages")
             raise httpx.HTTPStatusError("busy", request=request, response=httpx.Response(409, request=request))
         self.sent.append((agent, content, conversation_key))
         self.next_run += 1

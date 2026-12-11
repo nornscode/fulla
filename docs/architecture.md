@@ -133,7 +133,7 @@ The owner's own sources go through the same door. `data/groups/owner/` is a dire
 
 ## What's deliberately not here yet
 
-- Cancel on a Norns without `POST /api/v1/runs/:id/cancel`. The route is
+- Cancel on a Norns without `POST /api/v2/runs/:id/cancel`. The route is
   nornscode/norns#46; on an older Norns the Cancel button answers that Norns
   wouldn't cancel the run.
 
